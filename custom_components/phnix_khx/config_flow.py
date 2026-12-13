@@ -27,12 +27,41 @@ from .const import (
     DOMAIN,
 )
 from .modbus import ModbusClient, ModbusError
+from .performance import FLOW_UNITS
 from .power import FACTOR, METER
 from .shared import SharedHubClient
 
+THERMAL = ("heat_sensor", "flow_sensor", "cop_sensor")
+EXTRA = (*THERMAL, "model", "plate_heater", "aux_watts", "tariff")
+
 
 def _power_fields(current):
+    fields = {
+        vol.Required("model", default=current.get("model", "Auto")): vol.In(
+            ["Auto", "KHX-09PY1", "KHX-14PY3", "KHX-16PY3"]
+        ),
+        vol.Required(
+            "plate_heater", default=current.get("plate_heater", "Unspecified")
+        ): vol.In(["Unspecified", "Installed", "Not installed"]),
+        vol.Required("aux_watts", default=current.get("aux_watts", 0)): vol.All(
+            vol.Coerce(float), vol.Range(min=0, max=5000)
+        ),
+        vol.Required("tariff", default=current.get("tariff", 0)): vol.All(
+            vol.Coerce(float), vol.Range(min=0, max=10000)
+        ),
+    }
+    for key in THERMAL:
+        fields[
+            vol.Optional(
+                key,
+                description={"suggested_value": current[key]}
+                if current.get(key)
+                else {},
+            )
+        ] = EntitySelector(EntitySelectorConfig(domain="sensor"))
+
     return {
+        **fields,
         vol.Optional(
             METER,
             description={"suggested_value": current[METER]}
@@ -48,6 +77,28 @@ def _power_fields(current):
 
 
 def _invalid_meter(hass, values):
+    chosen = [values[key] for key in THERMAL if values.get(key)]
+    if len(chosen) > 1 or values.get(METER) in chosen:
+        return True
+    for sensor in chosen:
+        entry = er.async_get(hass).async_get(sensor)
+        if entry and entry.platform == DOMAIN:
+            return True
+        state = hass.states.get(sensor)
+        if state and state.state not in ("unknown", "unavailable"):
+            unit = str(state.attributes.get("unit_of_measurement") or "").lower()
+            if values.get("flow_sensor") and unit not in FLOW_UNITS:
+                return True
+            if values.get("heat_sensor") and unit not in ("w", "kw"):
+                return True
+            if values.get("cop_sensor") and unit not in (
+                "",
+                "cop",
+                "w/w",
+                "1",
+                "ratio",
+            ):
+                return True
     meter = values.get(METER)
     if not meter:
         return False
@@ -66,6 +117,7 @@ def _power_options(values):
     opts = {FACTOR: values.pop(FACTOR, 1.0)}
     if meter := values.pop(METER, None):
         opts[METER] = meter
+    opts.update({key: values.pop(key) for key in EXTRA if key in values})
     return opts
 
 
@@ -161,7 +213,7 @@ class PhnixKHXConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         CONF_SLAVE, default=defaults.get(CONF_SLAVE, 1)
                     ): vol.All(cv.positive_int, vol.Range(min=1, max=247)),
                     vol.Required(
-                        CONF_SCAN_INTERVAL, default=defaults.get(CONF_SCAN_INTERVAL, 30)
+                        CONF_SCAN_INTERVAL, default=defaults.get(CONF_SCAN_INTERVAL, 10)
                     ): vol.All(cv.positive_int, vol.Range(min=1, max=3600)),
                 }
             ),

@@ -12,11 +12,24 @@
           "slave": "Slave address (1–247)",
           "scan_interval": "Polling interval (seconds)",
           "power_sensor": "Heat pump power meter (optional)",
-          "power_factor": "Estimated power factor"
+          "power_factor": "Estimated power factor",
+          "model": "Heat pump model",
+          "plate_heater": "Bottom plate heater",
+          "aux_watts": "Auxiliary consumption (W)",
+          "tariff": "Electricity price per kWh",
+          "heat_sensor": "Heat meter output (W or kW)",
+          "flow_sensor": "Water flow sensor",
+          "cop_sensor": "Existing COP sensor"
         },
         "data_description": {
           "power_sensor": "Select a dedicated active power sensor in W or kW. Leave empty to estimate from heat pump voltage and current.",
-          "power_factor": "Applies only to the estimate. Use 1 for an uncorrected estimate or a measured ratio from 0.01 to 1."
+          "power_factor": "Applies only to the estimate. Use 1 for an uncorrected estimate or a measured ratio from 0.01 to 1.",
+          "model": "Auto remembers a second fan after two consecutive positive RPM samples.",
+          "aux_watts": "Only used with an existing COP sensor. Leave at zero for whole-system COP.",
+          "tariff": "Use your Home Assistant currency. Zero disables cost estimates.",
+          "heat_sensor": "Choose only one thermal source. With no source, heating power and COP stay unknown.",
+          "flow_sensor": "For plain water, in m³/h, L/min, L/h or L/s. A flow switch is insufficient.",
+          "cop_sensor": "Optional alternative to a heat meter or water flow. Output will be estimated."
         }
       },
       "user": {
@@ -35,11 +48,24 @@
           "slave": "Slave address (1–247)",
           "scan_interval": "Polling interval (seconds)",
           "power_sensor": "Heat pump power meter (optional)",
-          "power_factor": "Estimated power factor"
+          "power_factor": "Estimated power factor",
+          "model": "Heat pump model",
+          "plate_heater": "Bottom plate heater",
+          "aux_watts": "Auxiliary consumption (W)",
+          "tariff": "Electricity price per kWh",
+          "heat_sensor": "Heat meter output (W or kW)",
+          "flow_sensor": "Water flow sensor",
+          "cop_sensor": "Existing COP sensor"
         },
         "data_description": {
           "power_sensor": "Select a dedicated active power sensor in W or kW. Leave empty to estimate from heat pump voltage and current.",
-          "power_factor": "Applies only to the estimate. Use 1 for an uncorrected estimate or a measured ratio from 0.01 to 1."
+          "power_factor": "Applies only to the estimate. Use 1 for an uncorrected estimate or a measured ratio from 0.01 to 1.",
+          "model": "Auto remembers a second fan after two consecutive positive RPM samples.",
+          "aux_watts": "Only used with an existing COP sensor. Leave at zero for whole-system COP.",
+          "tariff": "Use your Home Assistant currency. Zero disables cost estimates.",
+          "heat_sensor": "Choose only one thermal source. With no source, heating power and COP stay unknown.",
+          "flow_sensor": "For plain water, in m³/h, L/min, L/h or L/s. A flow switch is insufficient.",
+          "cop_sensor": "Optional alternative to a heat meter or water flow. Output will be estimated."
         }
       }
     },
@@ -47,7 +73,7 @@
       "cannot_connect": "Could not connect to the heat pump. Check the host, port, unit ID, and network connection.",
       "invalid_slave": "Enter a whole-number slave address.",
       "hub_unavailable": "Cannot read the selected hub. Check the Modbus YAML hub name and slave address.",
-      "invalid_meter": "Select an external power sensor in W or kW."
+      "invalid_meter": "Use external sensors only. Choose at most one thermal source and keep the electric meter separate."
     },
     "abort": {
       "already_configured": "This heat pump is already configured."
@@ -73,16 +99,29 @@
         "data": {
           "scan_interval": "Polling interval (seconds)",
           "power_sensor": "Heat pump power meter (optional)",
-          "power_factor": "Estimated power factor"
+          "power_factor": "Estimated power factor",
+          "model": "Heat pump model",
+          "plate_heater": "Bottom plate heater",
+          "aux_watts": "Auxiliary consumption (W)",
+          "tariff": "Electricity price per kWh",
+          "heat_sensor": "Heat meter output (W or kW)",
+          "flow_sensor": "Water flow sensor",
+          "cop_sensor": "Existing COP sensor"
         },
         "data_description": {
           "power_sensor": "Select a dedicated active power sensor in W or kW. Leave empty to estimate from heat pump voltage and current.",
-          "power_factor": "Applies only to the estimate. Use 1 for an uncorrected estimate or a measured ratio from 0.01 to 1."
+          "power_factor": "Applies only to the estimate. Use 1 for an uncorrected estimate or a measured ratio from 0.01 to 1.",
+          "model": "Auto remembers a second fan after two consecutive positive RPM samples.",
+          "aux_watts": "Only used with an existing COP sensor. Leave at zero for whole-system COP.",
+          "tariff": "Use your Home Assistant currency. Zero disables cost estimates.",
+          "heat_sensor": "Choose only one thermal source. With no source, heating power and COP stay unknown.",
+          "flow_sensor": "For plain water, in m³/h, L/min, L/h or L/s. A flow switch is insufficient.",
+          "cop_sensor": "Optional alternative to a heat meter or water flow. Output will be estimated."
         }
       }
     },
     "error": {
-      "invalid_meter": "Select an external power sensor in W or kW."
+      "invalid_meter": "Use external sensors only. Choose at most one thermal source and keep the electric meter separate."
     }
   }
 }

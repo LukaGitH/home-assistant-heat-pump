@@ -1,8 +1,12 @@
 """Phnix KHX heat pump integration."""
+
 from __future__ import annotations
 
+import asyncio
 import logging
+import time
 from datetime import timedelta
+from pathlib import Path
 
 import homeassistant.helpers.config_validation as cv
 import voluptuous as vol
@@ -10,7 +14,10 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_HOST,
@@ -28,11 +35,18 @@ from .const import (
     SENSORS,
     SWITCHES,
 )
+from .controller import CONTACTS, FAULTS, OUTPUTS, PollPlan
 from .modbus import ModbusClient, ModbusError
 from .shared import SharedHubClient
 
 _LOGGER = logging.getLogger(__name__)
-PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.NUMBER, Platform.SWITCH, Platform.SELECT]
+PLATFORMS: list[Platform] = [
+    Platform.SENSOR,
+    Platform.NUMBER,
+    Platform.SWITCH,
+    Platform.SELECT,
+    Platform.BINARY_SENSOR,
+]
 
 _DEVICE_SCHEMA = vol.Schema(
     {
@@ -40,7 +54,9 @@ _DEVICE_SCHEMA = vol.Schema(
         vol.Optional(CONF_NAME, default=DEFAULT_NAME): cv.string,
         vol.Optional(CONF_PORT, default=DEFAULT_PORT): cv.port,
         vol.Optional(CONF_SLAVE, default=DEFAULT_SLAVE): cv.positive_int,
-        vol.Optional(CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL): cv.positive_int,
+        vol.Optional(
+            CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL
+        ): cv.positive_int,
     }
 )
 CONFIG_SCHEMA = vol.Schema(
@@ -52,9 +68,15 @@ CONFIG_SCHEMA = vol.Schema(
 class PhnixKHXDevice:
     """Runtime objects shared by the entities for one heat pump."""
 
-    def __init__(self, name: str, host: str, port: int, slave: int,
-                 client: ModbusClient | SharedHubClient,
-                 coordinator: DataUpdateCoordinator[dict[int, int]]) -> None:
+    def __init__(
+        self,
+        name: str,
+        host: str,
+        port: int,
+        slave: int,
+        client: ModbusClient | SharedHubClient,
+        coordinator: DataUpdateCoordinator[dict[int, int]],
+    ) -> None:
         self.name = name
         self.host = host
         self.port = port
@@ -67,12 +89,25 @@ class PhnixKHXDevice:
         prefix = "phnix_khx_shared_" if isinstance(self.client, SharedHubClient) else ""
         return f"{domain}.{prefix}{spec.get('object_id', spec['key'])}"
 
+    async def write_register(self, address, value):
+        """Keep verified UI writes ordered with the entire polling cycle."""
+        async with self.io_lock:
+            await self.client.write_register(address, value)
+            if (
+                isinstance(self.client, ModbusClient)
+                and await self.client.read_register(address) != value
+            ):
+                raise ModbusError(f"Readback failed at {address}")
+            self.coordinator.data[address] = value
+            self.coordinator.async_update_listeners()
+
     def raw(self, address: int) -> int | None:
         """Return a raw register value."""
         return self.coordinator.data.get(address)
 
-    def value(self, address: int, scale: float = 1.0,
-              signed: bool = False) -> float | None:
+    def value(
+        self, address: int, scale: float = 1.0, signed: bool = False
+    ) -> float | None:
         """Return a scaled register value."""
         from .modbus import signed16
 
@@ -89,11 +124,26 @@ def all_addresses() -> list[int]:
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     """Import any legacy YAML entries into the UI-managed config-entry system."""
+    if "frontend" in hass.config.components:
+        from homeassistant.components.frontend import add_extra_js_url
+        from homeassistant.components.http import StaticPathConfig
+
+        url = "/phnix_khx/heat-pump.js"
+        await hass.http.async_register_static_paths(
+            [
+                StaticPathConfig(
+                    url, str(Path(__file__).with_name("heat-pump.js")), False
+                )
+            ]
+        )
+        add_extra_js_url(hass, url + "?v=1.4.0")
     for device_config in config.get(DOMAIN, []):
-        await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={"source": "import"},
-            data=device_config,
+        hass.async_create_task(
+            hass.config_entries.flow.async_init(
+                DOMAIN,
+                context={"source": "import"},
+                data=device_config,
+            )
         )
     return True
 
@@ -114,9 +164,27 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     else:
         client = ModbusClient(values[CONF_HOST], values[CONF_PORT], values[CONF_SLAVE])
 
+    from .performance import Monitor
+
+    store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
+    monitor = Monitor(
+        await store.async_load(), entry.options, values[CONF_SCAN_INTERVAL]
+    )
+    plan = PollPlan(SENSORS, NUMBERS, SWITCHES, SELECTS)
+    last_save = 0.0
+    io_lock = asyncio.Lock()
+
     async def _update() -> dict[int, int]:
         try:
-            return await client.read_registers(all_addresses())
+            nonlocal last_save
+            now = time.monotonic()
+            async with io_lock:
+                data = await plan.poll(client, now)
+            monitor.update(data, dt_util.now(), hass.states.get)
+            if now - last_save >= 180:
+                store.async_delay_save(lambda: monitor.state, 15)
+                last_save = now
+            return data
         except ModbusError as err:
             raise UpdateFailed(str(err)) from err
 
@@ -130,7 +198,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     try:
         await coordinator.async_config_entry_first_refresh()
     except (ModbusError, UpdateFailed) as err:
-        raise ConfigEntryNotReady(f"Unable to read registers from {values[CONF_HOST]}") from err
+        raise ConfigEntryNotReady(
+            f"Unable to read registers from {values[CONF_HOST]}"
+        ) from err
 
     device = PhnixKHXDevice(
         name=values[CONF_NAME],
@@ -140,15 +210,90 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         client=client,
         coordinator=coordinator,
     )
+    device.io_lock = io_lock
+    device.card_meta = {}
+    device.monitor = monitor
+    device.store = store
+    device.plan = plan
     entry.runtime_data = device
     _LOGGER.info(
         "Phnix KHX %s (%s) ready: %d/%d registers readable",
-        device.name, device.host, len(coordinator.data), len(all_addresses()),
+        device.name,
+        device.host,
+        len(coordinator.data),
+        len(all_addresses()) + len(FAULTS),
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    # Resolve actual registry IDs so existing, renamed and additional devices
+    # never send controls to another pump with the default ID.
+    def refresh_map():
+        ids = {}
+        registry = er.async_get(hass)
+        names = {
+            (domain, s["key"]): s.get("object_id", s["key"])
+            for domain, group in [
+                ("switch", SWITCHES),
+                ("sensor", SENSORS),
+                ("select", SELECTS),
+                ("number", NUMBERS),
+            ]
+            for s in group
+        }
+        for item in er.async_entries_for_config_entry(registry, entry.entry_id):
+            domain = item.entity_id.split(".")[0]
+            key = item.unique_id.removeprefix(device.host + "_")
+            ids[f"{domain}.{names.get((domain, key), key)}"] = item.entity_id
+        settings = []
+        for domain, group in [
+            ("number", NUMBERS),
+            ("select", SELECTS),
+            ("switch", SWITCHES),
+        ]:
+            for spec in group:
+                if spec["address"] not in {
+                    1011,
+                    1012,
+                    1016,
+                    1157,
+                    1158,
+                    1159,
+                    1219,
+                    1220,
+                    1129,
+                }:
+                    settings.append(
+                        [f"{domain}.{spec.get('object_id', spec['key'])}", spec["name"]]
+                    )
+        device.card_meta = {
+            "overrides": ids,
+            "outputs": {str(bit): label for bit, label in OUTPUTS.items()},
+            "contacts": {str(bit): label for bit, label in CONTACTS.items()},
+            "settings": settings,
+        }
+        coordinator.async_update_listeners()
+
+    refresh_map()
+
+    async def registry_changed(event):
+        if event.data.get("action") == "update" and "entity_id" in event.data.get(
+            "changes", {}
+        ):
+            refresh_map()
+
+    entry.async_on_unload(
+        hass.bus.async_listen("entity_registry_updated", registry_changed)
+    )
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload the config entry and its platforms."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded:
+        await entry.runtime_data.store.async_save(entry.runtime_data.monitor.state)
+    return unloaded
+
+
+async def async_remove_entry(hass, entry):
+    await Store(hass, 1, f"{DOMAIN}.{entry.entry_id}").async_remove()

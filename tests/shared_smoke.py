@@ -13,7 +13,18 @@ from pathlib import Path
 import yaml
 from homeassistant import bootstrap, runner
 
-regs = {2062: 390, 2057: 40, 1012: 1, 2045: 381, 1158: 460}
+regs = {
+    2011: 1,
+    2012: 1,
+    2072: 50,
+    2075: 0,
+    2019: 17,
+    2062: 390,
+    2057: 40,
+    1012: 1,
+    2045: 381,
+    1158: 460,
+}
 connections = 0
 
 
@@ -27,7 +38,7 @@ async def server(r, w):
             if f == 6:
                 regs[a] = v
             body = (
-                struct.pack(">BBH", 3, 2, regs.get(a, 1))
+                struct.pack(">BBH", 3, 2, regs.get(a, 0))
                 if f == 3
                 else struct.pack(">BHH", 6, a, v)
             )
@@ -45,7 +56,10 @@ async def main(d):
         os.symlink(os.path.abspath("custom_components"), d + "/custom_components")
         await asyncio.to_thread(
             Path(d, "configuration.yaml").write_text,
-            f"""modbus:
+            f"""http:
+  server_host: 127.0.0.1
+  server_port: 18147
+modbus:
   - name: waveshare1
     host: 127.0.0.1
     type: tcp
@@ -77,13 +91,34 @@ async def main(d):
         await hass.async_block_till_done()
         ids = set(hass.states.async_entity_ids())
 
+        import aiohttp
+
+        async with aiohttp.ClientSession() as session, session.get(
+            "http://127.0.0.1:18147/phnix_khx/heat-pump.js"
+        ) as response:
+            assert response.status == 200, response.status
+            assert "phnix-khx-card" in await response.text()
+        mode = hass.states.get("sensor.phnix_khx_shared_khx_operating_state")
+        assert mode.state == "Heating"
+        assert (
+            mode.attributes["overrides"]["switch.power_on_off"]
+            == "switch.phnix_khx_shared_power_on_off"
+        )
+        assert (
+            hass.states.get("sensor.phnix_khx_shared_khx_fault_status").state == "Clear"
+        )
+        assert (
+            hass.states.get("binary_sensor.phnix_khx_shared_khx_output_4").state == "on"
+        )
+        assert hass.states.get("sensor.phnix_khx_shared_khx_cop").state == "unknown"
+
         dashboard = yaml.safe_load(
             await asyncio.to_thread(Path("dashboards/heat-pump.yaml").read_text)
         )
         refs = set(re.findall(r"[a-z]+\.phnix_khx_shared_\w+", str(dashboard)))
         print("Dashboard refs", len(refs), "missing", refs - ids)
         assert refs and refs <= ids
-        assert len([x for x in ids if ".phnix_khx_shared_" in x]) == 45
+        assert len([x for x in ids if ".phnix_khx_shared_" in x]) == 85
         for x in (
             "sensor.water_in_temperature",
             "sensor.phnix_khx_shared_water_in_temperature",
@@ -135,7 +170,20 @@ async def main(d):
             assert result["type"] == "create_entry", result
             await hass.async_block_till_done()
 
-        await change({"power_sensor": meter})
+        hass.states.async_set("sensor.test_cop", "3.4", {})
+        await change(
+            {
+                "power_sensor": meter,
+                "cop_sensor": "sensor.test_cop",
+                "aux_watts": 170,
+                "model": "KHX-16PY3",
+            }
+        )
+        assert hass.states.get("sensor.phnix_khx_shared_khx_fan_count").state == "2"
+        assert (
+            float(hass.states.get("sensor.phnix_khx_shared_khx_heating_power").state)
+            == 7242
+        )
         assert float(hass.states.get(selected).state) == 2300
         assert float(hass.states.get(comparison).state) == 2458.8
         hass.states.async_set(meter, "0", {"unit_of_measurement": "W"})

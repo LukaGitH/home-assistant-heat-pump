@@ -1,0 +1,122 @@
+import unittest
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+from custom_components.phnix_khx.const import NUMBERS, SELECTS, SENSORS, SWITCHES
+from custom_components.phnix_khx.controller import (
+    FAULTS,
+    PollPlan,
+    faults,
+    operating_state,
+)
+from custom_components.phnix_khx.modbus import ModbusError
+from custom_components.phnix_khx.performance import Monitor, performance
+
+
+def reading(value, unit=""):
+    return SimpleNamespace(state=str(value), attributes={"unit_of_measurement": unit})
+
+
+class TestMonitor(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.data = {
+            **dict.fromkeys(FAULTS, 0),
+            2011: 1,
+            2012: 1,
+            2019: 4117,
+            2045: 400,
+            2046: 440,
+            2072: 50,
+            1219: 50,
+        }
+        self.inputs = {
+            "w": reading(2, "kW"),
+            "q": reading(8, "kW"),
+            "flow": reading(25, "L/min"),
+            "cop": reading(3),
+        }
+        self.opts = {"power_sensor": "w"}
+        self.time = datetime(2026, 1, 1, 12, tzinfo=UTC)
+
+    def test_heat(self):
+        def calc(**options):
+            return performance(self.data, self.opts | options, self.inputs.get)
+
+        self.assertEqual(calc()[1:3], (None, None))
+        self.assertEqual(calc(heat_sensor="q")[1:3], (8000, 4))
+        self.assertEqual(calc(flow_sensor="flow")[1:3], (6978, 3.489))
+        self.assertEqual(calc(cop_sensor="cop", aux_watts=170)[1:3], (5490, 3))
+        self.inputs["w"] = reading(0, "W")
+        self.assertIsNone(calc(heat_sensor="q")[2])
+        self.assertIsNone(calc(flow_sensor="missing")[1])
+        self.inputs["flow"] = reading(1, "RPM")
+        self.assertIsNone(calc(flow_sensor="flow")[1])
+
+    def test_modes(self):
+        self.assertEqual(operating_state(self.data), "Heating")
+        for a, b in [
+            (0, "Cooling"),
+            (2, "Defrosting"),
+            (3, "Disinfection"),
+            (4, "Hot water"),
+        ]:
+            self.assertEqual(operating_state(self.data | {2012: a}), b)
+        self.assertEqual(operating_state({2011: 0}), "Off")
+        self.assertEqual(operating_state(self.data | {2072: 0}), "Standby")
+        self.assertEqual(operating_state({2019: 1024}), "Fault")
+        for address, table in FAULTS.items():
+            for bit, label in table.items():
+                self.assertEqual(
+                    faults({address: 1 << bit}), [f"{address}.{bit} · {label}"]
+                )
+
+    def test_tracking(self):
+        m = Monitor({}, self.opts | {"heat_sensor": "q", "tariff": 0.2}, 30)
+
+        def tick(sec, extra):
+            m.update(
+                self.data | extra, self.time + timedelta(seconds=sec), self.inputs.get
+            )
+            return m.values
+
+        tick(0, {2072: 0})
+        self.assertEqual(tick(30, {2075: 600, 2085: 256})["fan_count"], 1)
+        self.assertEqual(tick(60, {2075: 602, 2012: 2})["fan_count"], 2)
+        r = tick(90, {2072: 0, 2075: 0})
+        self.assertEqual(r["fan_count"], 2)
+        self.assertEqual(r["runtime_today"], 1)
+        self.assertEqual(r["minimum_today"], 1)
+        self.assertEqual(r["average_run"], 1)
+        self.assertEqual(r["starts_today"], 1)
+        self.assertEqual(r["defrosts_today"], 1)
+        self.assertEqual(r["defrost_minutes_today"], 0.5)
+        self.assertAlmostEqual(r["cost_today"], 0.01)
+        self.assertEqual(r["cop_today"], 4)
+        self.assertEqual(len(m.state["history"]), 2)
+        self.assertEqual(tick(86400, {})["starts_today"], 0)
+        self.assertEqual(m.values["cop_month"], 4)
+        self.assertIsNone(tick(86400 * 32, {})["cop_month"])
+        m.options["model"] = "KHX-14PY3"
+        self.assertEqual(tick(86400 * 32 + 30, {})["fan_count"], 1)
+
+    async def test_polling(self):
+        plan = PollPlan(SENSORS, NUMBERS, SWITCHES, SELECTS)
+        client = AsyncMock()
+
+        async def read(ids):
+            if 2081 in ids:
+                raise ModbusError("unsupported")
+            return dict.fromkeys(ids, 1)
+
+        client.read_registers.side_effect = read
+        data = await plan.poll(client, 0)
+        self.assertIn(2045, data)
+        self.assertEqual(plan.missing, set(FAULTS))
+        data[1158] = 455
+        self.assertEqual((await plan.poll(client, 10))[1158], 455)
+        self.assertNotIn(1158, client.read_registers.call_args.args[0])
+        self.assertEqual((await plan.poll(client, 60))[1158], 1)
+        self.assertNotIn(1107, client.read_registers.call_args_list[-2].args[0])
+        await plan.poll(client, 301)
+        self.assertIn(1107, client.read_registers.call_args_list[-2].args[0])

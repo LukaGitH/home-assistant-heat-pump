@@ -1,4 +1,5 @@
 """Number platform for Phnix KHX - writable numeric settings."""
+
 from __future__ import annotations
 
 import asyncio
@@ -23,11 +24,14 @@ async def async_setup_entry(
     """Set up entities for a configured heat pump."""
     device: PhnixKHXDevice = entry.runtime_data
     limits_lock = asyncio.Lock()
-    async_add_entities([
-        PhnixKHXCompressorLimit(device, spec, limits_lock)
-        if "paired_limit" in spec else PhnixKHXNumber(device, spec)
-        for spec in NUMBERS
-    ])
+    async_add_entities(
+        [
+            PhnixKHXCompressorLimit(device, spec, limits_lock)
+            if "paired_limit" in spec
+            else PhnixKHXNumber(device, spec)
+            for spec in NUMBERS
+        ]
+    )
 
 
 class PhnixKHXNumber(CoordinatorEntity, NumberEntity):
@@ -72,9 +76,7 @@ class PhnixKHXNumber(CoordinatorEntity, NumberEntity):
             raise HomeAssistantError(f"Could not set {self.name}: {err}") from err
 
     async def _async_write_register(self, raw: int) -> None:
-        await self._device.client.write_register(self._address, raw)
-        self._device.coordinator.data[self._address] = raw
-        self._device.coordinator.async_update_listeners()
+        await self._device.write_register(self._address, raw)
 
 
 class PhnixKHXCompressorLimit(PhnixKHXNumber):

@@ -31,6 +31,7 @@ async def async_setup_entry(
             *(PhnixKHXSensor(device, spec) for spec in SENSORS),
             ElectricalInput(device, entry.options),
             ElectricalInput(device, entry.options, comparison=True),
+            *(Metric(device, key, hass.config.currency) for key in METRICS),
         ]
     )
 
@@ -63,3 +64,69 @@ class PhnixKHXSensor(CoordinatorEntity, SensorEntity):
     @property
     def native_value(self) -> float | None:
         return self._device.value(self._address, self._scale, self._signed)
+
+
+# State names are stable across card layouts and renamed device labels.
+METRICS = {
+    "operating_state": ("Operating state", None),
+    "fan_count": ("Fans displayed", None),
+    "fault_status": ("Controller diagnostics", None),
+    "thermal_source": ("Thermal source", None),
+    "heating_power": ("Thermal power", "W"),
+    "cop": ("COP", None),
+    "starts_today": ("Compressor starts today", None),
+    "average_run": ("Average completed cycle", "min"),
+    "runtime_today": ("Compressor runtime today", "min"),
+    "minimum_today": ("At minimum frequency today", "min"),
+    "defrosts_today": ("Defrost starts today", None),
+    "defrost_minutes_today": ("Defrost today", "min"),
+    "electricity_today": ("Sampled electricity today", "kWh"),
+    "heat_today": ("Thermal energy today", "kWh"),
+    "cop_today": ("Daily energy ratio", None),
+    "cop_month": ("Monthly energy ratio", None),
+    "cost_today": ("Electricity cost today", None),
+}
+
+
+class Metric(CoordinatorEntity, SensorEntity):
+    _attr_has_entity_name = True
+
+    def __init__(self, device, key, currency):
+        super().__init__(device.coordinator)
+        self.device = device
+        self.key = key
+        self._attr_name, unit = METRICS[key]
+        self.entity_id = device.entity_id("sensor", {"key": "khx_" + key})
+        self._attr_unique_id = f"{device.host}_khx_{key}"
+        self._attr_device_info = {
+            "identifiers": {(DOMAIN, device.host, device.port, device.slave)}
+        }
+        self._attr_native_unit_of_measurement = (
+            currency if key == "cost_today" else unit
+        )
+        if key == "heating_power":
+            self._attr_device_class = SensorDeviceClass.POWER
+
+    @property
+    def native_value(self):
+        value = self.device.monitor.values.get(self.key)
+        return round(value, 3) if isinstance(value, float) else value
+
+    @property
+    def extra_state_attributes(self):
+        monitor = self.device.monitor
+        if self.key == "fault_status":
+            return {
+                "active": monitor.active,
+                "history": monitor.state.get("history", []),
+                "missing_registers": sorted(self.device.plan.missing),
+            }
+        if self.key == "operating_state":
+            return {
+                **self.device.card_meta,
+                "model": monitor.options.get("model", "Auto"),
+                "plate_heater": monitor.options.get("plate_heater", "Unspecified"),
+                "aux_watts": monitor.options.get("aux_watts", 0),
+                "prefix": self.device.entity_id("sensor", {"key": "x"})[7:-1],
+            }
+        return None

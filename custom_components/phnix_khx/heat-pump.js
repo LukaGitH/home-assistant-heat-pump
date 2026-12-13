@@ -1,0 +1,567 @@
+// Self-contained Lovelace card. No network requests or external dependencies.
+function diagram(read, estimated, thermal, animate) {
+  const outside = read("ambient_temperature"),
+    coil = read("coil_temperature");
+  const watts = read("electrical_input"),
+    cop = read("khx_cop");
+  const heating =
+    read("khx_heating_power") == null ? null : read("khx_heating_power") / 1000;
+  const dual = read("khx_fan_count") === 2;
+  const inlet = read("water_in_temperature"),
+    outlet = read("water_out_temperature");
+  const rpm = read("fan_speed"),
+    hz = read("compressor_speed"),
+    bits = read("output_bits");
+  const running = bits !== null && (bits & 16) !== 0;
+  const motion =
+    animate ?? !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const hot = "#ff996e",
+    cold = "#69ccff",
+    mint = "#66e5c4";
+  const out = inlet != null && outlet != null && outlet < inlet ? cold : hot;
+  const inc = out === hot ? cold : hot;
+  const num = (x, decimals = 0) => (x == null ? "--" : x.toFixed(decimals));
+  const repeat = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join("");
+  const text = (
+    x,
+    y,
+    label,
+    size,
+    fill = "#edf6ff",
+    weight = 500,
+    extra = "",
+  ) =>
+    `<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" font-weight="${weight}" ${extra}>${label}</text>`;
+  const pipe = (y, dir, color, label, temp) => {
+    const path = `M350 ${y} H419 q17 0 17 ${17 * dir} v${17 * dir} q0 ${17 * dir} 17 ${17 * dir} H516`;
+    const end = y + 51 * dir;
+    return `<g fill="none" stroke-linecap="round">
+    <path d="${path}" stroke="#060f19" stroke-width="24"/>
+    <path d="${path}" stroke="${color}" stroke-width="19" opacity=".38"/>
+    <path d="${path}" stroke="${color}" stroke-width="12" opacity=".53"/>
+    <path d="${path}" stroke="${color}" stroke-width="6" stroke-dasharray="10 19" opacity="${running ? 1 : 0}">
+      ${motion && running ? `<animate attributeName="stroke-dashoffset" from="0" to="${dir * 29}" dur=".85s" repeatCount="indefinite"/>` : ""}
+    </path>
+    <path d="${path}" transform="translate(0,-6)" stroke="white" opacity=".18" stroke-width="2"/>
+    <rect x="381" y="${y - 15}" width="19" height="30" fill="url(#chrome)" rx="3"/>
+    <path d="M512 ${end - 10} l${-dir * 12} 10 l${dir * 12} 10" stroke="${color}" stroke-width="5" stroke-linejoin="round"/>
+  </g>
+  ${text(547, end - 12, label, 22, color, 700, 'letter-spacing="1.5"')}
+  ${text(545, end + 29, num(temp, 1) + '<tspan font-size="26"> °C</tspan>', 39, "#f3f8ff", 600)}`;
+  };
+  const metric = (
+    x,
+    title,
+    value,
+    unit,
+    icon,
+  ) => `<g transform="translate(${x},0)">
+  <g transform="translate(0,359)" stroke="${mint}" stroke-width="2.6" stroke-linejoin="round" fill="none">${icon}</g>
+  ${text(34, 346, title, 21, "#b5c8dd", 500)}
+  ${text(34, 382, value + `<tspan font-size="20" fill="#adc3da"> ${value === "--" ? "" : unit}</tspan>`, value.length > 7 ? 24 : 32, "#f4f9ff", 600)}
+</g>`;
+  const delta = inlet == null || outlet == null ? null : outlet - inlet;
+  const fan = (
+    rpm,
+    y,
+    size,
+  ) => `<g transform="translate(138 ${y}) scale(${size})">
+ <circle r="93" fill="#111a24" stroke="url(#chrome)" stroke-width="4"/>
+ <circle r="86" fill="#08111c" stroke="#36434d" stroke-width="4"/>
+ <g>
+  ${rpm > 0 && motion ? `<animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="${Math.max(0.7, 980 / rpm)}s" repeatCount="indefinite"/>` : ""}
+  ${repeat(5, (i) => `<path transform="rotate(${i * 72})" d="M-9 -10 C-27 -25 -33 -52 -20 -74 Q-12 -86 15 -81 Q36 -77 38 -65 C39 -54 8 -43 9 -10Z" fill="url(#blade)" stroke="#98adb8" stroke-width="1.2"/>`)}
+ </g>
+ ${repeat(9, (i) => `<circle r="${22 + i * 8}" fill="none" stroke="#0a141e" stroke-width="2" opacity=".78"/>`)}
+ ${repeat(8, (i) => `<path d="M0 -14V-89" transform="rotate(${i * 45})" stroke="#1b2530" stroke-width="3"/>`)}
+ <circle r="18" fill="url(#case)" stroke="#101923" stroke-width="3"/><circle r="6" fill="#232f39"/>
+</g>
+`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 494" width="100%" role="img" aria-label="Heat pump, water out ${num(outlet, 1)} °C, water in ${num(inlet, 1)} °C, fan ${num(rpm)} RPM, compressor ${num(hz)} Hz, outside ${num(outside, 1)} °C, coil ${num(coil, 1)} °C, ${estimated ? "estimated input" : "input"} ${num(watts, 0)} W, COP ${num(cop, 1)}, estimated heating ${num(heating, 2)} kW" style="display:block;font-family:Roboto,Arial,sans-serif;font-variant-numeric:tabular-nums">
+<defs>
+ <radialGradient id="sky" cx="25%" cy="35%" r="80%"><stop stop-color="#234057"/><stop offset="1" stop-color="#101c2c"/></radialGradient>
+ <linearGradient id="case" x2=".8" y2="1"><stop stop-color="#75808a"/><stop offset=".35" stop-color="#505d69"/><stop offset="1" stop-color="#2e3743"/></linearGradient>
+ <linearGradient id="side"><stop stop-color="#394451"/><stop offset="1" stop-color="#1b2530"/></linearGradient>
+ <linearGradient id="blade" x2=".85" y2="1"><stop stop-color="#253441"/><stop offset=".55" stop-color="#8899a6"/><stop offset="1" stop-color="#374a57"/></linearGradient>
+ <linearGradient id="chrome" x2="0" y2="1"><stop stop-color="#445461"/><stop offset=".23" stop-color="#d7e2e8"/><stop offset=".5" stop-color="#788c9a"/><stop offset="1" stop-color="#354451"/></linearGradient>
+ <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="#ceeaff" opacity=".11"/></pattern>
+</defs>
+<rect width="720" height="494" fill="url(#sky)"/>
+<rect width="720" height="315" fill="url(#grid)"/>
+${text(29, 39, "Outside", 21, "#b5c8dd")}
+${text(112, 39, num(outside, 1) + " °C", 25, "#f3f8ff", 600)}
+${text(259, 39, "Coil", 21, "#b5c8dd")}
+${text(309, 39, num(coil, 1) + " °C", 25, "#f3f8ff", 600)}
+<circle cx="492" cy="31" r="5.5" fill="${running ? mint : "#94a5b5"}"/>
+${text(508, 38, bits == null ? "Pump unknown" : running ? "Circulation on" : "Circulation off", 22, running ? mint : "#b3c4d2", 500)}
+${pipe(157, -1, out, "OUT", outlet)}
+${pipe(199, 1, inc, "IN", inlet)}
+<ellipse cx="198" cy="289" rx="177" ry="12" fill="#070e17" opacity=".65"/>
+<path d="M60 271v19h41v-19M282 271v19h40v-19" fill="#0b121a" stroke="#455461" stroke-width="2"/>
+<path d="M38 81L78 61H373L336 81Z" fill="#8694a0" stroke="#adbac3"/>
+<path d="M336 81L373 61V256L336 279Z" fill="url(#side)" stroke="#101822"/>
+${repeat(15, (i) => `<path d="M344 ${107 + i * 9}l22 -13" stroke="#101921" stroke-width="4"/>`)}
+<rect x="36" y="78" width="302" height="202" rx="6" fill="url(#case)" stroke="#94a1ac" stroke-width="1.5"/>
+<path d="M239 80V278" stroke="#283541" stroke-width="2"/>
+<path d="M241 80V278" stroke="#aab5bf" opacity=".3"/>
+${text(255, 113, "KHX", 20, "#e1eaf2", 800, 'letter-spacing="2"')}
+<rect x="256" y="231" width="62" height="21" rx="3" fill="#1e2b37"/>
+${repeat(3, (i) => `<rect x="${266 + i * 14}" y="239" width="9" height="4" rx="2" fill="${hz > 0 ? mint : "#738394"}"/>`)}
+${[46, 247, 327].map((x) => [88, 269].map((y) => `<circle cx="${x}" cy="${y}" r="2" fill="#263441"/>`).join("")).join("")}
+${dual ? fan(rpm, 130, 0.49) + fan(read("fan_2_speed"), 228, 0.49) : fan(rpm, 179, 1)}
+<rect y="315" width="720" height="89" fill="#0a1422" opacity=".66"/>
+<path d="M0 315H720 M230 333v53 M480 333v53" stroke="#304254"/>
+${metric(41, dual ? "Fans · RPM" : "Fan", dual ? num(rpm) + " / " + num(read("fan_2_speed")) : num(rpm), dual ? "" : "RPM", '<circle r="14"/><path d="M0 0Q-16 -9 -3 -12Z M0 0Q15 -11 11 2Z M0 0Q1 17 -10 8Z" fill="currentColor"/>')}
+${metric(267, "Compressor", num(hz), "Hz", '<path stroke-linecap="round" d="M-17 0H-10L-5 -12L3 12L9 -4L12 0H17"/>')}
+${metric(516, "ΔT  /  Out − In", num(delta, 1), "°C", '<path d="M-4 -9a4 4 0 0 1 8 0V2a7 7 0 1 1-8 0Z M0 -5V9"/>')}
+<rect y="404" width="720" height="90" fill="#122538"/>
+<path d="M0 404H720 M230 422v53 M480 422v53" stroke="#304254"/>
+<g transform="translate(0 90)">
+${metric(41, estimated ? "Est. input" : "Electric input", num(watts == null ? null : watts / 1000, 2), "kW", '<path d="M3 -15L-11 2H-1L-4 15L11 -3H1Z"/>')}
+${metric(267, "COP", num(cop, 1), "", '<path d="M-14 8a15 15 0 1 1 28 0 M-2 2l10 -8"/><circle cy="3" r="2"/>')}
+${metric(516, thermal === "heat meter" ? "Thermal power" : "Est. thermal", num(heating, 2), "kW", '<path stroke="#ff996e" stroke-linecap="round" d="M-10 12c-8 -10 8 -14 0 -24 M0 12c-8 -10 8 -14 0 -24 M10 12c-8 -10 8 -14 0 -24"/>')}
+</g>
+${[watts == null, cop == null, heating == null]
+  .map((issue, i) =>
+    issue
+      ? `<g transform="translate(${[145, 365, 626][i]},461)"><circle r="13" stroke="#90d5ff" fill="none" stroke-width="2"/>${text(0, 7, "i", 20, "#90d5ff", 700, 'text-anchor="middle"')}</g>`
+      : "",
+  )
+  .join("")}
+</svg>`;
+}
+const esc = (value) =>
+  String(value ?? "--").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+const tabs = ["Overview", "Performance", "Settings", "Diagnostics"];
+const css = `
+:host{display:block;container-type:inline-size;color:var(--primary-text-color);font:14px/1.45 var(--primary-font-family,Roboto,sans-serif)}
+*{box-sizing:border-box}button{color:inherit;background:none;border:0;font:inherit;cursor:pointer;padding:0}
+button:disabled{opacity:.55;cursor:default}
+nav{display:flex;gap:4px;padding:4px;background:var(--secondary-background-color);border-radius:16px;border:1px solid var(--divider-color);margin-bottom:14px}
+nav button{flex:1;padding:10px 4px;border-radius:12px;font-weight:550}
+nav button.active{background:var(--card-background-color);box-shadow:0 1px 5px #0002;color:var(--primary-color)}
+.top{display:grid;grid-template-columns:2fr 1fr;gap:16px;align-items:start}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.panel,.machine{background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:18px;overflow:hidden;min-width:0}
+.panel{padding:16px}.stack{display:grid;gap:12px;min-width:0}
+h2{font-size:19px;font-weight:550;margin:0 0 10px}
+.row{display:flex;width:100%;text-align:left;align-items:center;justify-content:space-between;gap:8px;min-height:43px;padding:8px 0;border-top:1px solid var(--divider-color)}
+.row b{font-weight:550;text-align:right;font-variant-numeric:tabular-nums}
+button.row b{color:var(--primary-color)}button.row:hover{background:var(--secondary-background-color)}
+.tip{color:var(--secondary-text-color);margin:8px 0 0;font-size:13px;overflow-wrap:anywhere}
+.machine{background:#101c2c;color:#ecf5ff;display:block;width:100%;text-align:left}
+.banner{display:flex;justify-content:space-between;padding:12px 4%;align-items:center;border-bottom:1px solid #ffffff20;background:#142639}
+.banner strong{font-size:17px;font-weight:550}.banner span{font-size:13px;color:#b6cadd}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:8px;background:#a4aab4}
+.on{background:#16c788}.alarm{background:#f45754}.ice{background:#66cfff}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{border:1px solid var(--divider-color);border-radius:14px;text-align:left;background:var(--card-background-color);padding:10px 12px;min-height:56px}
+.tile b{display:block;font-size:16px;font-weight:500}.tile ha-icon{margin-right:5px;--mdc-icon-size:19px;color:var(--primary-color)}
+.activeSwitch{background:color-mix(in srgb,#19bf99 10%,var(--card-background-color))}
+.signals .row{font:13px/1.35 ui-monospace,monospace;min-height:34px}.signals b{white-space:nowrap}
+dialog{background:var(--card-background-color);color:inherit;border:1px solid var(--divider-color);width:min(420px,90vw);border-radius:18px;padding:22px;box-shadow:0 10px 55px #0005}dialog::backdrop{background:#0006}
+dialog button{float:right;padding:8px 20px;border-radius:24px;background:#79dfcc;color:#102631}
+#charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+@container(max-width:850px){.top{grid-template-columns:1fr}.grid{grid-template-columns:1fr 1fr}}
+@container(max-width:600px){.grid,#charts{grid-template-columns:1fr}nav{gap:0}nav button{font-size:12px;padding:10px 1px}.panel{padding:13px}.top{gap:10px}.banner strong{font-size:15px}.tile{font-size:13px;padding:9px}.tile b{font-size:14px}}
+@container(max-width:335px){nav{display:grid;grid-template-columns:1fr 1fr}}
+`;
+const valid = (s) =>
+  s != null && !["unknown", "unavailable", ""].includes(s.state);
+const panel = (title, body) =>
+  `<section class="panel"><h2>${esc(title)}</h2>${body}</section>`;
+const note = (t) => `<p class="tip">${esc(t)}</p>`;
+class PhnixCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this.tab = 0;
+    this.shadowRoot.innerHTML = `<style>${css}</style><nav></nav><main></main><div id="charts"></div><dialog></dialog>`;
+    this.shadowRoot.addEventListener("click", (e) => this.clickAction(e));
+  }
+  static getStubConfig(hass) {
+    const entity = Object.keys(hass.states).find(
+      (k) => k.endsWith("khx_operating_state") && valid(hass.states[k]),
+    );
+    return entity ? { entity } : {};
+  }
+  setConfig(config) {
+    this.config = config;
+    this.signature = null;
+    this.render();
+  }
+  getCardSize() {
+    return 9;
+  }
+  getGridOptions() {
+    return { columns: "full", rows: "auto" };
+  }
+  set hass(hass) {
+    this._hass = hass;
+    for (const card of this.shadowRoot.querySelector("#charts").children)
+      card.hass = hass;
+    this.render();
+  }
+  id(key) {
+    const name = key.includes(".") ? key : "sensor." + key;
+    const [domain, suffix] = name.split(".");
+    return this.meta?.overrides
+      ? this.meta.overrides[name] || ""
+      : domain + "." + this.entityPrefix + suffix;
+  }
+  item(key) {
+    return this._hass.states[this.id(key)];
+  }
+  display(key) {
+    const s = this.item(key);
+    if (!valid(s)) return "--";
+    const unit = s.attributes.unit_of_measurement || "";
+    const v =
+      s.state.trim() !== "" && Number.isFinite(+s.state)
+        ? Number((+s.state).toFixed(2))
+        : s.state;
+    return esc(v) + (unit ? " " + esc(unit) : "");
+  }
+  row(key, label) {
+    return `<button class="row" data-info="${esc(key)}" ${this.item(key) ? "" : "disabled"}><span>${esc(label)}</span><b>${this.display(key)}</b></button>`;
+  }
+  rows(list) {
+    return list.map(([k, label]) => this.row(k, label)).join("");
+  }
+  render() {
+    if (!this.config || !this._hass) return;
+    const h = this._hass;
+    const id =
+      this.config.entity ||
+      this.autoEntity ||
+      PhnixCard.getStubConfig(h).entity;
+    if (id) this.autoEntity = id;
+    const status = h.states[id];
+    const main = this.shadowRoot.querySelector("main");
+    if (!valid(status) || !("prefix" in status.attributes)) {
+      this.shadowRoot.querySelector("#charts").replaceChildren();
+      this.chartKey = null;
+      main.innerHTML = panel(
+        "KHX heat pump",
+        note(
+          "Waiting for the operating state. Check the integration and the card entity.",
+        ),
+      );
+      this.signature = null;
+      return;
+    }
+    this.meta = status.attributes;
+    this.entityPrefix = this.meta.prefix;
+    const ids = Object.values(this.meta.overrides || {});
+    const signature = [
+      this.tab,
+      id,
+      status,
+      ...ids.map((k) => h.states[k]),
+      h.states[this.config.daily_entity],
+    ];
+    if (
+      this.signature &&
+      ids.length &&
+      this.signature.length === signature.length &&
+      signature.every((v, i) => v === this.signature[i])
+    )
+      return;
+    this.signature = signature;
+    this.shadowRoot.querySelector("nav").innerHTML = tabs
+      .map(
+        (name, i) =>
+          `<button class="${i === this.tab ? "active" : ""}" aria-pressed="${i === this.tab}" data-tab="${i}">${name}</button>`,
+      )
+      .join("");
+    const read = (key) => {
+      const s = this.item(key);
+      if (!valid(s) || !Number.isFinite(+s.state)) return null;
+      const unit = s.attributes.unit_of_measurement;
+      if (unit === "°F") return ((+s.state - 32) * 5) / 9;
+      return +s.state * (unit === "kW" ? 1000 : 1);
+    };
+    const mode = status.state;
+    const src = this.item("khx_thermal_source")?.state;
+    const power = this.item("electrical_input")?.attributes || {};
+    const fault = this.item("khx_fault_status");
+    const active = fault?.attributes?.active || [];
+    const row = (k, n) => this.row(k, n);
+    const modes = [
+      ["select.heat_pump_operating_mode", "Mode"],
+      ["number.heating_target_temperature", "Heating"],
+      ["number.dhw_target_temperature", "Hot water"],
+      ["number.cooling_target_temperature", "Cooling"],
+    ];
+    const controls = panel("Operating settings", this.rows(modes));
+    const switches = [
+      ["switch.power_on_off", "Power", "power"],
+      ["switch.silent_mode", "Silent mode", "volume-low"],
+    ]
+      .map(([key, title, icon]) => {
+        const s = this.item(key);
+        return `<button class="tile ${s?.state === "on" ? "activeSwitch" : ""}" data-switch="${key}" ${valid(s) ? "" : "disabled"}><ha-icon icon="mdi:${icon}"></ha-icon>${title}<b>${s?.state === "on" ? "On" : s?.state === "off" ? "Off" : "--"}</b></button>`;
+      })
+      .join("");
+    const alerts =
+      active.length || mode === "Fault" || fault?.state === "Incomplete"
+        ? `<button class="row" data-tab="3"><span>Controller diagnostics</span><b>${esc(active[0] || (mode === "Fault" ? "Alarm output active" : fault?.state))}</b></button>`
+        : "";
+    const flowHelp =
+      src === "unconfigured"
+        ? "Choose a thermal power sensor, measured water flow or external COP in Configure. Temperature difference alone cannot determine heat output."
+        : src === "external COP"
+          ? `Estimated heating uses electrical input minus ${this.meta.aux_watts} W for auxiliary loads, multiplied by your external COP. This is not an independent heat measurement.`
+          : src === "water flow"
+            ? "Thermal output uses measured water flow and the difference between supply and return temperatures for plain water."
+            : "COP uses thermal power from the heat meter divided by electrical input.";
+    this.help = [
+      power.source === "estimate"
+        ? `Estimated input uses voltage and current with a factor of ${power.power_factor}. Standby loads may be missed.`
+        : `Power meter · ${power.power_sensor || "unavailable"}`,
+      flowHelp,
+    ];
+    if (read("electrical_input") == null)
+      this.help.push(
+        "Electric input unavailable. Check your selected meter or the KHX voltage and current readings.",
+      );
+    if (read("khx_cop") == null && src !== "unconfigured")
+      this.help.push(
+        "COP unavailable. Check the configured source and units. A calculated COP needs positive electrical input.",
+      );
+    if (this.tab === 0) {
+      const daily = this.config.daily_entity;
+      const energy = daily
+        ? h.states[daily]
+        : this.item("khx_electricity_today");
+      const shown =
+        valid(energy) && Number.isFinite(+energy.state)
+          ? (+energy.state).toFixed(1) +
+            " " +
+            esc(energy.attributes.unit_of_measurement || "")
+          : "--";
+      const machine = `<button class="machine" data-help><div class="banner"><strong><i class="dot ${mode === "Fault" ? "alarm" : mode === "Defrosting" ? "ice" : ["Off", "Standby"].includes(mode) ? "" : "on"}"></i>${esc(mode)}</strong><span>${this.meta.model === "Auto" ? "KHX R290" : esc(this.meta.model)} · ⓘ</span></div>${diagram(read, power.source === "estimate", src, this.config.animate)}</button>`;
+      main.innerHTML = `<div class="top"><div>${machine}${alerts}</div><div class="stack"><div class="two"><button class="tile" data-info="dhw_temperature">Hot water<b>${this.display("dhw_temperature")}</b></button><button class="tile" data-energy>Electricity today<b>${shown}</b></button></div>${controls}<div class="two">${switches}</div></div></div>`;
+    } else if (this.tab === 1) {
+      main.innerHTML = `<div class="grid">${panel(
+        "Power and efficiency",
+        this.rows([
+          ["electrical_input", "Electrical input"],
+          ["estimated_electrical_input", "KHX estimate"],
+          ["khx_heating_power", "Thermal power"],
+          ["khx_cop", "COP"],
+          ["khx_thermal_source", "Thermal source"],
+        ]) + note(flowHelp),
+      )}
+      ${panel(
+        "Energy and cost",
+        this.rows([
+          ["khx_electricity_today", "Sampled electricity today"],
+          ["khx_heat_today", "Thermal energy today"],
+          ["khx_cop_today", "Energy ratio today"],
+          ["khx_cop_month", "Energy ratio this month"],
+          ["khx_cost_today", "Electricity cost today"],
+        ]) +
+          note(
+            "Totals cover observed intervals only. Configure a price per kWh to estimate cost.",
+          ),
+      )}</div>`;
+    } else if (this.tab === 2) {
+      const settings = this.meta.settings || [];
+      main.innerHTML = `<div class="grid"><div class="stack">${controls}${panel(
+        "Compressor limits",
+        this.rows([
+          ["number.minimum_compressor_frequency", "Minimum"],
+          ["number.maximum_compressor_frequency", "Maximum"],
+        ]) + note("Changes apply to the heat pump immediately."),
+      )}</div>${panel("Advanced settings", this.rows(settings) + note("Use the integration’s Configure dialog to select the model, meters and tariff."))}</div>`;
+    } else {
+      const history = (fault?.attributes?.history || []).map(note).join("");
+      const missing = fault?.attributes?.missing_registers || [];
+      const signals = (inputs) =>
+        Object.entries(this.meta[inputs ? "contacts" : "outputs"] || {})
+          .map(([bit, label]) => {
+            const item = this.item(
+              "binary_sensor.khx_" +
+                (inputs ? "contact" : "output") +
+                "_" +
+                bit,
+            );
+            const absent =
+              !inputs &&
+              bit === "12" &&
+              this.meta.plate_heater === "Not installed";
+            const on = valid(item) && item.state === "on";
+            const mark = absent
+              ? "Not installed"
+              : !valid(item)
+                ? "--"
+                : inputs
+                  ? on
+                    ? "Open"
+                    : "Closed"
+                  : on
+                    ? "ON"
+                    : "OFF";
+            return {
+              rank: absent ? 2 : !inputs && on ? 0 : 1,
+              html: `<div class="row"><span>${esc(label)}</span><b>${absent ? "" : `<i class="dot ${valid(item) && (inputs ? !on : on) ? (!inputs && bit === "10" ? "alarm" : "on") : ""}"></i>`}${mark}</b></div>`,
+            };
+          })
+          .sort((a, b) => a.rank - b.rank)
+          .map((x) => x.html)
+          .join("");
+      main.innerHTML = `<div class="grid"><div class="stack">${panel("Controller diagnostics", row("khx_fault_status", "Status") + active.map(note).join("") + (missing.length ? note("Missing registers: " + missing.join(", ")) : "") + note("Recent changes") + (history || note("No recorded changes.")))}
+      ${panel(
+        "Cycles today",
+        this.rows([
+          ["khx_starts_today", "Compressor starts"],
+          ["khx_runtime_today", "Compressor runtime"],
+          ["khx_average_run", "Mean completed cycle"],
+          ["khx_minimum_today", "At minimum frequency"],
+          ["khx_defrosts_today", "Defrost starts"],
+          ["khx_defrost_minutes_today", "Defrost time"],
+        ]),
+      )}
+      ${panel(
+        "Equipment",
+        this.rows([
+          ["fan_speed", "Fan 1"],
+          ["fan_2_speed", "Fan 2"],
+          ["compressor_speed", "Compressor"],
+          ["coil_temperature", "Coil"],
+          ["exhaust_temperature", "Exhaust"],
+          ["low_pressure", "Low pressure"],
+          ["ac_input_current", "Input current"],
+          ["ac_input_voltage", "Input voltage"],
+          ["dc_bus_voltage", "DC bus"],
+          ["target_temp_after_limit", "Limited target"],
+          ["target_temp_after_compensation", "Compensated target"],
+        ]),
+      )}</div>
+      <div class="stack signals">${panel("Controller outputs", signals(false) + note("Commands do not confirm physical operation."))}${panel("Switch inputs", signals(true))}</div></div>`;
+    }
+    this.updateCharts();
+  }
+  async updateCharts() {
+    const el = this.shadowRoot.querySelector("#charts");
+    const key = this.tab + "-" + this.id("water_in_temperature");
+    if (this.chartKey === key) return;
+    this.chartKey = key;
+    el.replaceChildren();
+    if (this.tab !== 1 || !window.loadCardHelpers) return;
+    const helpers = await window.loadCardHelpers();
+    if (this.chartKey !== key) return;
+    for (const [title, entries] of [
+      [
+        "Water · 6 h",
+        [
+          ["water_in_temperature", "Return"],
+          ["water_out_temperature", "Supply"],
+          ["dhw_temperature", "Hot water"],
+        ],
+      ],
+      ["Compressor · 24 h", [["compressor_speed", "Frequency"]]],
+      [
+        "Power · 24 h",
+        [
+          ["electrical_input", "Electric"],
+          ["khx_heating_power", "Thermal"],
+        ],
+      ],
+      ["Operating state · 24 h", [["khx_operating_state", "Mode"]]],
+    ]) {
+      const graph = helpers.createCardElement({
+        type: "history-graph",
+        title,
+        hours_to_show: title.endsWith("6 h") ? 6 : 24,
+        entities: entries.map(([key, name]) => ({
+          entity: this.id(key),
+          name,
+        })),
+      });
+      graph.hass = this._hass;
+      el.appendChild(graph);
+    }
+  }
+  async clickAction(event) {
+    const btn = event.target.closest("button");
+    if (!btn) return;
+    const d = btn.dataset;
+    if (d.tab !== undefined) {
+      this.tab = Number(d.tab);
+      this.render();
+      return;
+    }
+    const dialog = this.shadowRoot.querySelector("dialog");
+    if (d.close !== undefined) {
+      dialog.close();
+      return;
+    }
+    const message = (title, lines) => {
+      dialog.innerHTML =
+        "<h2>" +
+        esc(title) +
+        "</h2>" +
+        lines.map(note).join("") +
+        "<br><button data-close>Close</button>";
+      dialog.showModal();
+    };
+    if (d.help !== undefined) {
+      message("Heat pump readings", this.help);
+      return;
+    }
+    if (d.switch) {
+      const id = this.id(d.switch),
+        current = this._hass.states[id];
+      if (!valid(current) || !id.startsWith("switch.")) return;
+      const next = current.state === "on" ? "turn_off" : "turn_on";
+      if (
+        d.switch === "switch.power_on_off" &&
+        !window.confirm(
+          "Turn heat pump " + (next === "turn_on" ? "on" : "off") + "?",
+        )
+      )
+        return;
+      try {
+        await this._hass.callService("switch", next, { entity_id: id });
+      } catch (err) {
+        message("Unable to change setting", [err.message]);
+      }
+      return;
+    }
+    const entityId = d.info
+      ? this.id(d.info)
+      : d.energy !== undefined
+        ? this.config.daily_entity || this.id("khx_electricity_today")
+        : null;
+    if (entityId && valid(this._hass.states[entityId]))
+      this.dispatchEvent(
+        new CustomEvent("hass-more-info", {
+          detail: { entityId },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    else if (entityId)
+      message("Missing reading", [
+        entityId +
+          " has no current value. Check the sensor and its configuration.",
+      ]);
+  }
+}
+if (!customElements.get("phnix-khx-card")) {
+  customElements.define("phnix-khx-card", PhnixCard);
+  window.customCards = window.customCards || [];
+  window.customCards.push({
+    type: "phnix-khx-card",
+    name: "Phnix KHX",
+    description: "Heat pump controls, performance and diagnostics.",
+  });
+}

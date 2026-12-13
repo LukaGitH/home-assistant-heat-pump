@@ -1,4 +1,5 @@
 """Select platform for Phnix KHX - enumerated settings."""
+
 from __future__ import annotations
 
 import logging
@@ -74,8 +75,6 @@ class PhnixKHXSelect(CoordinatorEntity, SelectEntity):
             _LOGGER.error("%s: unknown option %r", self._spec["key"], option)
             return
         try:
-            await self._device.client.write_register(self._address, raw)
+            await self._device.write_register(self._address, raw)
         except ModbusError as err:
             raise HomeAssistantError(f"Could not set {self.name}: {err}") from err
-        self._device.coordinator.data[self._address] = raw
-        self._device.coordinator.async_update_listeners()

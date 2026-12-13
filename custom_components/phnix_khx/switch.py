@@ -1,4 +1,5 @@
 """Switch platform for Phnix KHX - on/off settings."""
+
 from __future__ import annotations
 
 from homeassistant.components.switch import SwitchEntity
@@ -57,11 +58,9 @@ class PhnixKHXSwitch(CoordinatorEntity, SwitchEntity):
 
     async def _write(self, value: int) -> None:
         try:
-            await self._device.client.write_register(self._address, value)
+            await self._device.write_register(self._address, value)
         except ModbusError as err:
             raise HomeAssistantError(f"Could not set {self.name}: {err}") from err
-        self._device.coordinator.data[self._address] = value
-        self._device.coordinator.async_update_listeners()
 
     async def async_turn_on(self, **kwargs) -> None:
         await self._write(self._on)
