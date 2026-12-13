@@ -1,6 +1,8 @@
-# Home Assistant for Cooper & Hunter EcoPower and KAISAI KHX heat pumps
+# Home Assistant heat pump integration and dashboard
 
-**WarmLink 644 Heat Pump** is a HACS integration for local monitoring and control over Modbus TCP. See live temperatures, fan speed and compressor frequency, adjust setpoints and switch silent mode from a Home Assistant dashboard.
+**WarmLink 644 Heat Pump** connects compatible air-to-water heat pumps to Home Assistant over local Modbus TCP. Install it through HACS to monitor water temperatures, compressor frequency and fan speed, adjust heating and hot water settings, and switch silent mode. With the right sensors, the dashboard also shows electricity use and heating efficiency (COP).
+
+Tested on **Cooper & Hunter EcoPower** using the **KAISAI KHX** register map. If your heat pump is sold under a different brand, use the guide below to compare your controller's Modbus registers.
 
 [Check your model](#which-heat-pumps-are-compatible) · [Install with HACS](#install-a-published-version-with-hacs) · [Ask about or report another model](https://github.com/LukaGitH/phnix-khx/issues/new?template=compatibility.md)
 
