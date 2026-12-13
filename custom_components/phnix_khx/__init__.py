@@ -36,7 +36,7 @@ from .const import (
     SWITCHES,
 )
 from .controller import CONTACTS, FAULTS, OUTPUTS, PollPlan
-from .heating import DYNAMIC_TARGET, HEATING_LIMIT
+from .heating import CURVE_NUMBERS, DYNAMIC_TARGET, HEATING_LIMIT, valid_curve_raw
 from .modbus import ModbusClient, ModbusError
 from .models import profile
 from .shared import SharedHubClient
@@ -80,6 +80,7 @@ class PhnixKHXDevice:
         coordinator: DataUpdateCoordinator[dict[int, int]],
     ) -> None:
         self.profile = profile({})
+        self.curve_enabled = False
         self.weather_compensation = False
         self.heating_limit = False
         self.name = name
@@ -108,6 +109,20 @@ class PhnixKHXDevice:
         async with self.io_lock:
             if address == 1158 and self.weather_compensation:
                 raise ModbusError("Weather compensation controls the heating target")
+            if address in (1234, 1235):
+                if (
+                    not self.curve_enabled
+                    or not any(spec["address"] == address for spec in CURVE_NUMBERS)
+                    or not valid_curve_raw(address, value)
+                ):
+                    raise ModbusError("Invalid or unsupported curve setting")
+                current = await self.client.read_register(address)
+                if not valid_curve_raw(address, current) or current != self.raw(
+                    address
+                ):
+                    raise ModbusError(
+                        "Curve changed or unavailable. Wait for refresh and reset the preview."
+                    )
             if address == 1228:
                 if not self.heating_limit or value % 10 or not 200 <= value <= 850:
                     raise ModbusError("Invalid or disabled heating outlet limit")
@@ -163,7 +178,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
                 )
             ]
         )
-        add_extra_js_url(hass, url + "?v=1.5.2")
+        add_extra_js_url(hass, url + "?v=1.6.0")
     for device_config in config.get(DOMAIN, []):
         hass.async_create_task(
             hass.config_entries.flow.async_init(
@@ -202,8 +217,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     sensors = SENSORS + ([DYNAMIC_TARGET] if weather else [])
     numbers = NUMBERS + ([HEATING_LIMIT] if limit else [])
     plan = PollPlan(sensors, numbers, SWITCHES, SELECTS)
-    if weather and entry.options.get("model") == "CH-HP15UIMPZM":
-        # Read-only candidates for the linear heating curve on this model.
+    curve = weather and entry.options.get("model") == "CH-HP15UIMPZM"
+    if curve:
         plan.controls.update({1234, 1235})
     last_save = 0.0
     io_lock = asyncio.Lock()
@@ -245,6 +260,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         coordinator=coordinator,
     )
     device.profile = profile(entry.options)
+    device.curve_enabled = curve
     device.weather_compensation = weather
     device.heating_limit = limit
     device.io_lock = io_lock

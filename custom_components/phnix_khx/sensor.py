@@ -10,7 +10,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import PhnixKHXDevice
 from .const import SENSORS
-from .heating import DYNAMIC_TARGET
+from .heating import DYNAMIC_TARGET, valid_curve_raw
 from .power import ElectricalInput
 
 _DEVICE_CLASS = {
@@ -120,13 +120,7 @@ class Metric(CoordinatorEntity, SensorEntity):
             slope = self.device.raw(1234)
             offset = self.device.raw(1235)
             curve = None
-            if (
-                slope is not None
-                and 0 <= slope <= 35
-                and offset is not None
-                and 0 <= offset <= 850
-                and offset % 10 == 0
-            ):
+            if valid_curve_raw(1234, slope) and valid_curve_raw(1235, offset):
                 curve = {"slope": slope / 10, "offset": offset // 10}
             return {
                 "curve_candidates": curve,

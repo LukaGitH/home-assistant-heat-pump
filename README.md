@@ -73,7 +73,9 @@ Set these options under **Configure** to match your controller. Both are off by 
 
 Open **Settings → Weather compensation** to preview a linear heating curve in °C. Slope controls how much the water target rises for each degree the outdoor temperature falls. Offset is the target at 0 °C outside. The graph follows the CH-HP15UIMPZM display. Its green line flattens below −30 °C and above 20 °C outdoors. The dashed yellow line shows the separate R42 ceiling. During heating the orange marker shows the controller's limited target. Reset discards slider changes.
 
-On the CH-HP15UIMPZM profile with compensation selected, the integration samples candidate registers 1234 and 1235 once a minute. Readings of 6 and 450 match a photographed slope of 0.6 and offset of 45 °C on one unit. A matching snapshot alone cannot establish that both registers control those settings. When plausible values are unavailable, the graph starts with example values. The sliders only change the preview. Use the controller to enable compensation or save curve settings.
+With the **CH-HP15UIMPZM** profile and weather compensation selected, move **Selected slope** and press **Apply slope**. Moving the slider alone sends nothing. The integration checks the current slope, writes register 1234 in tenths and verifies the result by reading it back. A change at the controller from 0.6 to 0.7 was observed as 6 to 7 on this model. Automations can use the Heating curve slope number directly.
+
+Offset remains read-only. Register 1235 matched 45 °C on the display but has not been independently verified. Use the controller to change offset or enable compensation. Other models have no slope write control.
 
 ## Thermal power and COP
 

@@ -237,13 +237,29 @@ modbus:
                 blocking=True,
             )
 
-        for entity, value in [(target, 41), (ceiling, 80), (ceiling, 46.5)]:
+        slope = "number.phnix_khx_shared_heating_curve_slope"
+        assert meta["overrides"]["number.heating_curve_slope"] == slope
+        assert float(hass.states.get(slope).state) == 0.6
+        for temp in (0.7, 0.6):
+            await set_number(slope, temp)
+            assert regs[1234] == round(temp * 10)
+            assert float(hass.states.get(slope).state) == temp
+            assert regs[1235] == 450 and regs[1228] == 460
+        regs[1234] = 8  # changed on controller since last poll
+        for entity, value in [
+            (target, 41),
+            (ceiling, 80),
+            (ceiling, 46.5),
+            (slope, 0.7),
+            (slope, 0.65),
+        ]:
             try:
                 await set_number(entity, value)
             except HomeAssistantError:
                 pass
             else:
                 raise AssertionError(f"Unexpected write to {entity}")
+        assert regs[1234] == 8 and regs[1235] == 450
         assert regs[1158] == 445 and regs[1228] == 460
         for temp in (45, 46):
             await set_number(ceiling, temp)

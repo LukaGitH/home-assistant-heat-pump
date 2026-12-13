@@ -13,7 +13,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import PhnixKHXDevice
 from .const import NUMBERS
-from .heating import HEATING_LIMIT
+from .heating import CURVE_NUMBERS, HEATING_LIMIT, valid_curve_raw
 from .modbus import ModbusError
 
 
@@ -25,6 +25,8 @@ async def async_setup_entry(
     """Set up entities for a configured heat pump."""
     device: PhnixKHXDevice = entry.runtime_data
     numbers = NUMBERS + ([HEATING_LIMIT] if device.heating_limit else [])
+    if device.curve_enabled:
+        numbers += CURVE_NUMBERS
     limits_lock = asyncio.Lock()
     async_add_entities(
         [
@@ -55,17 +57,26 @@ class PhnixKHXNumber(CoordinatorEntity, NumberEntity):
         self._attr_native_min_value = spec["min"]
         self._attr_native_max_value = spec["max"]
         self._attr_native_step = spec["step"]
-        self._attr_icon = "mdi:thermometer-cog"
+        self._attr_icon = (
+            "mdi:chart-line" if self._address == 1234 else "mdi:thermometer-cog"
+        )
         if spec["unit"] == "°C":
             self._attr_device_class = NumberDeviceClass.TEMPERATURE
         self._attr_device_info = device.device_info
 
     @property
     def native_value(self) -> float | None:
+        if self._address == 1234:
+            raw = self._device.raw(self._address)
+            return raw / 10 if valid_curve_raw(self._address, raw) else None
         # settings registers are two's-complement (a limit may be negative)
         return self._device.value(self._address, self._scale, signed=True)
 
     async def async_set_native_value(self, value: float) -> None:
+        if self._address == 1234:
+            raw = round(value * 10)
+            if value != raw / 10 or not valid_curve_raw(self._address, raw):
+                raise HomeAssistantError("Invalid curve value or step")
         if self._address == 1228 and (value % 1 or not 20 <= value <= 85):
             raise HomeAssistantError("Choose a whole number from 20 to 85 °C")
         raw = round(value / self._scale) & 0xFFFF

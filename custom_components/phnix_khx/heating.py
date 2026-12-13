@@ -21,3 +21,25 @@ HEATING_LIMIT = {
     "max": 85,
     "step": 1,
 }
+
+
+CURVE_NUMBERS = [
+    {
+        "key": "heating_curve_slope",
+        "name": "Heating curve slope",
+        "address": 1234,
+        "scale": 0.1,
+        "unit": None,
+        "min": 0,
+        "max": 3.5,
+        "step": 0.1,
+    },
+]
+
+
+def valid_curve_raw(address, raw):
+    if raw is None:
+        return False
+    if address == 1234:
+        return 0 <= raw <= 35
+    return address == 1235 and 0 <= raw <= 850 and raw % 10 == 0

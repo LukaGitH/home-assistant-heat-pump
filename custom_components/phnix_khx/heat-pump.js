@@ -147,7 +147,7 @@ const css = `
 .curve input{width:100%;display:block;accent-color:var(--primary-color);height:26px;margin:2px 0}
 .curveFoot,.legend{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
 .curveFoot button{padding:7px 14px;background:var(--secondary-background-color);border-radius:16px}
-.curve .legend{font-size:12px;justify-content:flex-start;gap:14px;margin-top:8px}
+.curve [hidden]{display:none}.curveFoot .apply{background:#60e6c6;color:#102235;font-weight:600}.curve .legend{font-size:12px;justify-content:flex-start;gap:14px;margin-top:8px}
 .legend span:before{content:"";display:inline-block;background:#20b796;width:10px;height:10px;border-radius:50%;margin-right:5px}
 .legend span+span:before{background:#ffad59}
 .curve .source{margin-bottom:14px}
@@ -194,7 +194,7 @@ const panel = (title, body) =>
   `<section class="panel"><h2>${esc(title)}</h2>${body}</section>`;
 const note = (t) => `<p class="tip">${esc(t)}</p>`;
 // Display the linear WarmLink formula separately from the controller readings.
-class CurvePreview {
+class HeatingCurve {
   constructor() {
     this.el = document.createElement("section");
     this.el.className = "panel curve";
@@ -202,19 +202,59 @@ class CurvePreview {
       <div class="plot"></div>
       <div class="legend"><span>Heating curve</span><span>Controller target</span></div>
       <p class="result"></p>
-      <label>Slope <output></output><input type="range" min="0" max="3.5" step="0.1" value="0.6"></label>
-      <label>Offset at 0 °C <output></output><input type="range" min="0" max="85" step="1" value="45"></label>
-      <div class="curveFoot"><strong>Preview only</strong><button type="button">Reset</button></div>
-      <p class="tip source"></p><div class="actual"></div>`;
-    this.inputs = [...this.el.querySelectorAll("input")];
-    this.el.oninput = () => {this.edited = true; this.draw()};
-    this.el.querySelector("button").onclick = () => {this.edited = false; this.draw()};
+      <div class="row"><span>Current slope</span><b class="liveSlope"></b></div>
+      <label>Selected slope <output></output><input type="range" min="0" max="3.5" step="0.1" value="0.6"></label>
+      <div class="curveFoot"><button type="button" class="reset">Reset</button><button type="button" class="apply" disabled>Apply slope</button></div>
+      <p class="tip source" role="status"></p>
+      <div class="row"><span>Offset at 0 °C · read-only</span><b class="offset"></b></div>
+      <div class="actual"></div>`;
+    this.input = this.el.querySelector("input");
+    this.apply = this.el.querySelector(".apply");
+    this.reset = this.el.querySelector(".reset");
+    this.input.oninput = () => {
+      if (!this.edited) this.original = this.current;
+      this.edited = Number(this.input.value) !== this.current;
+      this.message = "";
+      this.draw();
+    };
+    this.reset.onclick = () => {
+      this.edited = false;
+      this.message = "";
+      this.draw();
+    };
+    this.apply.onclick = () => this.save();
+  }
+  async save() {
+    if (this.apply.disabled || this.busy) return;
+    const value = Number(this.input.value);
+    const id = this.card.id("number.heating_curve_slope");
+    if (!id.startsWith("number.") || !this.card.meta.weather_compensation) return;
+    this.busy = true;
+    this.message = "Waiting for controller readback…";
+    this.draw();
+    try {
+      await this.card._hass.callService("number", "set_value", {entity_id:id, value});
+      this.edited = false;
+      this.message = "Controller confirmed slope "+value.toFixed(1)+".";
+      this.confirmed = value;
+    } catch (error) {
+      this.message = "Could not confirm slope. "+error.message;
+    } finally {
+      this.busy = false;
+      this.draw();
+    }
   }
   update(card,read) {
+    this.card = card;
     this.air = read("ambient_temperature");
     this.limit = card.meta.heating_limit ? read("number.heating_outlet_limit") : null;
     this.actual = card.item("khx_operating_state")?.state === "Heating" ? read("target_temp_after_limit") : null;
     this.base = card.meta.curve_candidates;
+    this.current = read("number.heating_curve_slope");
+    if (this.confirmed != null && this.current !== this.confirmed && !this.busy) {
+      this.confirmed = null;
+      this.message = "";
+    }
     this.el.querySelector(".actual").innerHTML = card.rows([
       ["ambient_temperature", "Outside"],
       ["target_temp_after_compensation", "Compensated target"],
@@ -223,18 +263,26 @@ class CurvePreview {
     this.draw();
   }
   draw() {
-    if (!this.edited) {
-      this.inputs[0].value = this.base?.slope ?? 0.6;
-      this.inputs[1].value = this.base?.offset ?? 45;
-    }
-    const [slope,offset] = this.inputs.map((input,i) => {
-      const n = Number(input.value);
-      input.previousElementSibling.textContent = i ? n+" °C" : n.toFixed(1);
-      return n;
-    });
-    this.el.querySelector(".source").textContent = (this.base
-      ? "Unverified readings · 1234 → "+this.base.slope.toFixed(1)+" · 1235 → "+this.base.offset+" °C. "
-      : "Starting values are examples. ")+"Sliders change this graph only. Set the curve on the controller.";
+    const active = this.current != null && this.current >= 0 && this.current <= 3.5;
+    const stale = this.edited && this.original !== this.current;
+    const offset = this.base?.offset;
+    this.el.querySelector(".offset").textContent = offset == null ? "--" : offset.toFixed(1)+" °C";
+    this.el.querySelector(".liveSlope").textContent = active ? this.current.toFixed(1) : "--";
+    if (!this.edited) this.input.value = this.current ?? this.base?.slope ?? 0.6;
+    const slope = Number(this.input.value);
+    this.input.previousElementSibling.textContent = slope.toFixed(1);
+    this.input.disabled = this.busy || !active || offset == null;
+    this.reset.disabled = this.busy;
+    this.apply.disabled = this.input.disabled || stale || !this.edited || slope === this.current;
+    this.el.querySelector(".source").textContent = this.message ||
+      (stale ? "Slope changed on the controller. Reset to use its latest value." :
+       !active || offset == null ? "Curve controls unavailable. Check the controller and model configuration." :
+       this.edited ? "Apply slope sends the selected value to the heat pump." :
+       "Drag the slider to adjust the curve, then apply the slope.");
+    for(const node of this.el.querySelectorAll(".plot,.legend,.result,label,.curveFoot,.liveSlope"))
+      node.hidden = offset == null;
+    this.el.querySelector(".liveSlope").parentElement.hidden = offset == null;
+    if (offset == null) return;
     const {air,limit,actual} = this;
     // The controller extends its end points horizontally beyond -30 and +20 °C.
     const raw = x => offset-slope*Math.max(-30,Math.min(20,x));
@@ -473,7 +521,7 @@ class PhnixCard extends HTMLElement {
       slot.hidden = !this.meta.weather_compensation;
       if (!slot.hidden) {
         if (!this.curve || this.curveId !== id) {
-          this.curve = new CurvePreview();
+          this.curve = new HeatingCurve();
           this.curveId = id;
         }
         if (!slot.contains(this.curve.el)) slot.replaceChildren(this.curve.el);
