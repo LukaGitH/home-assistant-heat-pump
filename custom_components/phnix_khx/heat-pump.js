@@ -299,7 +299,12 @@ class PhnixCard extends HTMLElement {
     const row = (k, n) => this.row(k, n);
     const modes = [
       ["select.heat_pump_operating_mode", "Mode"],
-      ["number.heating_target_temperature", "Heating"],
+      this.meta.weather_compensation
+        ? ["dynamic_heating_target", "Heating target · Auto"]
+        : ["number.heating_target_temperature", "Heating"],
+      ...(this.meta.heating_limit
+        ? [["number.heating_outlet_limit", "Heating limit"]]
+        : []),
       ["number.dhw_target_temperature", "Hot water"],
       ["number.cooling_target_temperature", "Cooling"],
     ];
@@ -378,7 +383,14 @@ class PhnixCard extends HTMLElement {
       )}</div>`;
     } else if (this.tab === 2) {
       const settings = this.meta.settings || [];
-      main.innerHTML = `<div class="grid"><div class="stack">${controls}${panel(
+      const weather = this.meta.weather_compensation
+        ? panel("Weather compensation", this.rows([
+            ["ambient_temperature", "Outside"],
+            ["target_temp_after_compensation", "Compensated target"],
+            ["target_temp_after_limit", "Limited target"],
+          ]) + note("The controller sets the heating target. Update Configure if you switch to manual heating."))
+        : "";
+      main.innerHTML = `<div class="grid"><div class="stack">${controls}${weather}${panel(
         "Compressor limits",
         this.rows([
           ["number.minimum_compressor_frequency", "Minimum"],

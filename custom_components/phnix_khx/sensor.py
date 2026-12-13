@@ -10,6 +10,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import PhnixKHXDevice
 from .const import SENSORS
+from .heating import DYNAMIC_TARGET
 from .power import ElectricalInput
 
 _DEVICE_CLASS = {
@@ -26,9 +27,10 @@ async def async_setup_entry(
 ) -> None:
     """Set up entities for a configured heat pump."""
     device: PhnixKHXDevice = entry.runtime_data
+    sensors = SENSORS + ([DYNAMIC_TARGET] if device.weather_compensation else [])
     async_add_entities(
         [
-            *(PhnixKHXSensor(device, spec) for spec in SENSORS),
+            *(PhnixKHXSensor(device, spec) for spec in sensors),
             ElectricalInput(device, entry.options),
             ElectricalInput(device, entry.options, comparison=True),
             *(Metric(device, key, hass.config.currency) for key in METRICS),

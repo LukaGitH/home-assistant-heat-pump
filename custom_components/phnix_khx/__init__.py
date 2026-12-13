@@ -36,6 +36,7 @@ from .const import (
     SWITCHES,
 )
 from .controller import CONTACTS, FAULTS, OUTPUTS, PollPlan
+from .heating import DYNAMIC_TARGET, HEATING_LIMIT
 from .modbus import ModbusClient, ModbusError
 from .models import profile
 from .shared import SharedHubClient
@@ -79,6 +80,8 @@ class PhnixKHXDevice:
         coordinator: DataUpdateCoordinator[dict[int, int]],
     ) -> None:
         self.profile = profile({})
+        self.weather_compensation = False
+        self.heating_limit = False
         self.name = name
         self.host = host
         self.port = port
@@ -103,6 +106,19 @@ class PhnixKHXDevice:
     async def write_register(self, address, value):
         """Keep verified UI writes ordered with the entire polling cycle."""
         async with self.io_lock:
+            if address == 1158 and self.weather_compensation:
+                raise ModbusError("Weather compensation controls the heating target")
+            if address == 1228:
+                if not self.heating_limit or value % 10 or not 200 <= value <= 850:
+                    raise ModbusError("Invalid or disabled heating outlet limit")
+                current = await self.client.read_register(1228)
+                maximum = await self.client.read_register(1238)
+                if not 200 <= current <= 850 or not 400 <= maximum <= 950:
+                    raise ModbusError("Cannot verify outlet limits")
+                if value > maximum:
+                    raise ModbusError(
+                        "Heating limit exceeds the overall outlet maximum"
+                    )
             await self.client.write_register(address, value)
             if (
                 isinstance(self.client, ModbusClient)
@@ -147,7 +163,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
                 )
             ]
         )
-        add_extra_js_url(hass, url + "?v=1.4.2")
+        add_extra_js_url(hass, url + "?v=1.5.0")
     for device_config in config.get(DOMAIN, []):
         hass.async_create_task(
             hass.config_entries.flow.async_init(
@@ -181,7 +197,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     monitor = Monitor(
         await store.async_load(), entry.options, values[CONF_SCAN_INTERVAL]
     )
-    plan = PollPlan(SENSORS, NUMBERS, SWITCHES, SELECTS)
+    weather = entry.options.get("weather_compensation", False)
+    limit = entry.options.get("heating_limit", False)
+    sensors = SENSORS + ([DYNAMIC_TARGET] if weather else [])
+    numbers = NUMBERS + ([HEATING_LIMIT] if limit else [])
+    plan = PollPlan(sensors, numbers, SWITCHES, SELECTS)
     last_save = 0.0
     io_lock = asyncio.Lock()
 
@@ -222,6 +242,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         coordinator=coordinator,
     )
     device.profile = profile(entry.options)
+    device.weather_compensation = weather
+    device.heating_limit = limit
     device.io_lock = io_lock
     device.card_meta = {}
     device.monitor = monitor
@@ -233,7 +255,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         device.name,
         device.host,
         len(coordinator.data),
-        len(all_addresses()) + len(FAULTS),
+        len(all_addresses()) + int(limit) + len(FAULTS),
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
@@ -275,9 +297,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     1129,
                 }:
                     settings.append(
-                        [f"{domain}.{spec.get('object_id', spec['key'])}", spec["name"]]
+                        [
+                            f"{domain}.{spec.get('object_id', spec['key'])}",
+                            "Overall outlet maximum"
+                            if spec["address"] == 1238
+                            else spec["name"],
+                        ]
                     )
         device.card_meta = {
+            "weather_compensation": weather,
+            "heating_limit": limit,
             "overrides": ids,
             "outputs": {str(bit): label for bit, label in OUTPUTS.items()},
             "contacts": {str(bit): label for bit, label in CONTACTS.items()},

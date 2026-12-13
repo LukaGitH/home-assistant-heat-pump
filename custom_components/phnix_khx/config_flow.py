@@ -39,6 +39,8 @@ EXTRA = (
     "brand_name",
     "model_name",
     "fan_layout",
+    "weather_compensation",
+    "heating_limit",
     "plate_heater",
     "aux_watts",
     "tariff",
@@ -65,6 +67,12 @@ def _power_fields(current):
         vol.Required("fan_layout", default=current.get("fan_layout", "Auto")): vol.In(
             ["Auto", "Single", "Dual"]
         ),
+        vol.Required(
+            "weather_compensation", default=current.get("weather_compensation", False)
+        ): bool,
+        vol.Required(
+            "heating_limit", default=current.get("heating_limit", False)
+        ): bool,
         vol.Required(
             "plate_heater", default=current.get("plate_heater", "Unspecified")
         ): vol.In(["Unspecified", "Installed", "Not installed"]),

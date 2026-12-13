@@ -64,6 +64,15 @@ For direct mode use `sensor.khx_operating_state`. The card uses the device's ent
 - **Settings** opens the heat pump controls through the standard Home Assistant dialogs. The model, meter and energy options are under the integration's **Configure** button.
 - **Diagnostics** shows compressor cycles, defrost time, controller commands, physical contacts, active flags and up to 25 recent fault changes. Active diagnostic flags include warnings. A fault state follows the alarm output. An incomplete read is shown separately. Outputs are commands, not proof of installed equipment. Each output and contact has a binary sensor. The plate heater command is omitted if marked absent.
 
+## Weather compensation and heating limit
+
+Set these options under **Configure** to match your controller. Both are off by default. Changing the options leaves the heat pump settings untouched.
+
+- **Weather compensation is active on the controller** shows the dynamic heating target (1158) as a read-only sensor on Overview. The integration keeps the existing number entity for compatibility and rejects attempts to write it. Settings shows the outdoor temperature, compensated target (2014) and limited target (2013). Update the option if you switch modes on the controller. Separate Modbus YAML and other clients remain independent.
+- **Enable heating outlet limit (R42)** adds an adjustable heating ceiling to Overview and Settings. Enable this only on controllers where 1228 is confirmed as R42 in tenths of a degree Celsius. The card accepts whole degrees from 20 to 85 °C, checks the overall maximum and reads back each change. The **Overall outlet maximum** (R62, 1238) remains in Advanced settings.
+
+The integration does not switch the controller's compensation function or edit curve slope and offset.
+
 ## Thermal power and COP
 
 In setup or **Configure**, choose at most one thermal source. Leave all three blank when none is available. Electrical input, temperatures and compressor statistics still work. The KHX map has a flow switch, but no verified flow-rate register.

@@ -12,6 +12,7 @@ from pathlib import Path
 
 import yaml
 from homeassistant import bootstrap, runner
+from homeassistant.exceptions import HomeAssistantError
 
 regs = {
     2011: 1,
@@ -24,6 +25,8 @@ regs = {
     1012: 1,
     2045: 381,
     1158: 460,
+    1228: 460,
+    1238: 770,
 }
 connections = 0
 
@@ -206,6 +209,41 @@ modbus:
             == "unavailable"
         )
         assert float(hass.states.get(selected).state) == 2458.8
+        await change({"weather_compensation": True, "heating_limit": True})
+        target = "number.phnix_khx_shared_heating_target_temperature"
+        ceiling = "number.phnix_khx_shared_heating_outlet_limit"
+        dynamic = "sensor.phnix_khx_shared_dynamic_heating_target"
+        assert float(hass.states.get(dynamic).state) == 44.5
+        assert float(hass.states.get(ceiling).state) == 46
+        meta = hass.states.get("sensor.phnix_khx_shared_khx_operating_state").attributes
+        assert meta["weather_compensation"] and meta["heating_limit"]
+        assert meta["overrides"]["sensor.dynamic_heating_target"] == dynamic
+        assert meta["overrides"]["number.heating_outlet_limit"] == ceiling
+
+        async def set_number(entity_id, value):
+            await hass.services.async_call(
+                "number",
+                "set_value",
+                {"entity_id": entity_id, "value": value},
+                blocking=True,
+            )
+
+        for entity, value in [(target, 41), (ceiling, 80), (ceiling, 46.5)]:
+            try:
+                await set_number(entity, value)
+            except HomeAssistantError:
+                pass
+            else:
+                raise AssertionError(f"Unexpected write to {entity}")
+        assert regs[1158] == 445 and regs[1228] == 460
+        for temp in (45, 46):
+            await set_number(ceiling, temp)
+            assert regs[1228] == temp * 10
+            assert float(hass.states.get(ceiling).state) == temp
+            assert regs[1238] == 770 and regs[1158] == 445
+        await change({"weather_compensation": False, "heating_limit": False})
+        await set_number(target, 46)
+        assert regs[1158] == 460
         assert connections == 1, connections
         print("PASSED single connection and writes")
         await hass.async_stop()

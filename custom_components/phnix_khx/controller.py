@@ -164,7 +164,7 @@ class PollPlan:
         self.controls = {
             s["address"]
             for s in switches + selects + numbers
-            if s["address"] in {1012, 1157, 1158, 1159, 1219, 1220}
+            if s["address"] in {1012, 1157, 1158, 1159, 1219, 1220, 1228} - self.live
         }
         self.slow = (
             {s["address"] for s in switches + selects + numbers}

@@ -13,6 +13,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import PhnixKHXDevice
 from .const import NUMBERS
+from .heating import HEATING_LIMIT
 from .modbus import ModbusError
 
 
@@ -23,13 +24,14 @@ async def async_setup_entry(
 ) -> None:
     """Set up entities for a configured heat pump."""
     device: PhnixKHXDevice = entry.runtime_data
+    numbers = NUMBERS + ([HEATING_LIMIT] if device.heating_limit else [])
     limits_lock = asyncio.Lock()
     async_add_entities(
         [
             PhnixKHXCompressorLimit(device, spec, limits_lock)
             if "paired_limit" in spec
             else PhnixKHXNumber(device, spec)
-            for spec in NUMBERS
+            for spec in numbers
         ]
     )
 
@@ -64,6 +66,8 @@ class PhnixKHXNumber(CoordinatorEntity, NumberEntity):
         return self._device.value(self._address, self._scale, signed=True)
 
     async def async_set_native_value(self, value: float) -> None:
+        if self._address == 1228 and (value % 1 or not 20 <= value <= 85):
+            raise HomeAssistantError("Choose a whole number from 20 to 85 °C")
         raw = round(value / self._scale) & 0xFFFF
         try:
             await self._async_write_register(raw)
