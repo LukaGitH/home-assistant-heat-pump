@@ -71,7 +71,9 @@ Set these options under **Configure** to match your controller. Both are off by 
 - **Weather compensation is active on the controller** shows the dynamic heating target (1158) as a read-only sensor on Overview. The integration keeps the existing number entity for compatibility and rejects attempts to write it. Settings shows the outdoor temperature, compensated target (2014) and limited target (2013). Update the option if you switch modes on the controller. Separate Modbus YAML and other clients remain independent.
 - **Enable heating outlet limit (R42)** adds an adjustable heating ceiling to Overview and Settings. Enable this only on controllers where 1228 is confirmed as R42 in tenths of a degree Celsius. The card accepts whole degrees from 20 to 85 °C, checks the overall maximum and reads back each change. The **Overall outlet maximum** (R62, 1238) remains in Advanced settings.
 
-The integration does not switch the controller's compensation function or edit curve slope and offset.
+Open **Settings → Weather compensation** to preview a linear heating curve in °C. Slope controls how much the water target rises for each degree the outdoor temperature falls. Offset is the target at 0 °C outside. The preview applies the configured R42 ceiling and shows the controller's limited target during heating. Reset discards slider changes.
+
+On the CH-HP15UIMPZM profile with compensation selected, the integration samples candidate registers 1234 and 1235 once a minute. Their interpretation as slope and offset is unverified. When plausible values are unavailable, the graph starts with example values. The sliders only change the preview. Use the controller to enable compensation or save curve settings.
 
 ## Thermal power and COP
 

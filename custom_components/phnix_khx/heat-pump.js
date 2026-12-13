@@ -140,6 +140,18 @@ const esc = (value) =>
   );
 const tabs = ["Overview", "Performance", "Settings", "Diagnostics"];
 const css = `
+.curve .plot{background:#102235;border-radius:12px;padding:4px}
+.curve svg{display:block;width:100%;fill:#d7e5f2;font:15px system-ui}
+.curve label{display:block;font-weight:500;margin:12px 0}
+.curve output{float:right;font-weight:650;font-variant-numeric:tabular-nums}
+.curve input{width:100%;display:block;accent-color:var(--primary-color);height:26px;margin:2px 0}
+.curveFoot,.legend{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.curveFoot button{padding:7px 14px;background:var(--secondary-background-color);border-radius:16px}
+.curve .legend{font-size:12px;justify-content:flex-start;gap:14px;margin-top:8px}
+.legend span:before{content:"";display:inline-block;background:#20b796;width:10px;height:10px;border-radius:50%;margin-right:5px}
+.legend span+span:before{background:#ffad59}
+.curve .source{margin-bottom:14px}
+
 :host{display:block;container-type:inline-size;color:var(--primary-text-color);font:14px/1.45 var(--primary-font-family,Roboto,sans-serif)}
 *{box-sizing:border-box}button{color:inherit;background:none;border:0;font:inherit;cursor:pointer;padding:0}
 button:disabled{opacity:.55;cursor:default}
@@ -181,6 +193,78 @@ const valid = (s) =>
 const panel = (title, body) =>
   `<section class="panel"><h2>${esc(title)}</h2>${body}</section>`;
 const note = (t) => `<p class="tip">${esc(t)}</p>`;
+// Display the linear WarmLink formula separately from the controller readings.
+class CurvePreview {
+  constructor() {
+    this.el = document.createElement("section");
+    this.el.className = "panel curve";
+    this.el.innerHTML = `<h2>Weather compensation</h2>
+      <div class="plot"></div>
+      <div class="legend"><span>Preview</span><span>Controller · limited target</span></div>
+      <p class="result"></p>
+      <label>Slope <output></output><input type="range" min="0" max="3.5" step="0.1" value="0.6"></label>
+      <label>Offset at 0 °C <output></output><input type="range" min="0" max="85" step="1" value="45"></label>
+      <div class="curveFoot"><strong>Preview only</strong><button type="button">Reset</button></div>
+      <p class="tip source"></p><div class="actual"></div>`;
+    this.inputs = [...this.el.querySelectorAll("input")];
+    this.el.oninput = () => {this.edited = true; this.draw()};
+    this.el.querySelector("button").onclick = () => {this.edited = false; this.draw()};
+  }
+  update(card,read) {
+    this.air = read("ambient_temperature");
+    this.limit = card.meta.heating_limit ? read("number.heating_outlet_limit") : null;
+    this.actual = card.item("khx_operating_state")?.state === "Heating" ? read("target_temp_after_limit") : null;
+    this.base = card.meta.curve_candidates;
+    this.el.querySelector(".actual").innerHTML = card.rows([
+      ["ambient_temperature", "Outside"],
+      ["target_temp_after_compensation", "Compensated target"],
+      ["target_temp_after_limit", "Limited target"],
+    ]);
+    this.draw();
+  }
+  draw() {
+    if (!this.edited) {
+      this.inputs[0].value = this.base?.slope ?? 0.6;
+      this.inputs[1].value = this.base?.offset ?? 45;
+    }
+    const [slope,offset] = this.inputs.map((input,i) => {
+      const n = Number(input.value);
+      input.previousElementSibling.textContent = i ? n+" °C" : n.toFixed(1);
+      return n;
+    });
+    this.el.querySelector(".source").textContent = (this.base
+      ? "Unverified readings · 1234 → "+this.base.slope.toFixed(1)+" · 1235 → "+this.base.offset+" °C. "
+      : "Starting values are examples. ")+"Sliders change this graph only. Set the curve on the controller.";
+    const {air,limit,actual} = this;
+    const raw = x => offset-slope*x;
+    const target = x => Math.min(limit ?? Infinity, raw(x));
+    const left = Math.min(-20,Math.floor((air ?? 0)/5)*5);
+    const right = Math.max(20,Math.ceil((air ?? 0)/5)*5);
+    const lo = Math.floor(Math.min(target(right),actual ?? 30,30)/10)*10-5;
+    const hi = Math.ceil(Math.max(raw(left),actual ?? 50,50)/10)*10+5;
+    const X = x => 44+(x-left)*372/(right-left);
+    const Y = y => 214-(y-lo)*170/(hi-lo);
+    const knee = slope && limit != null ? Math.min(right,Math.max(left,(offset-limit)/slope)) : left;
+    let svg = '<svg viewBox="0 0 442 274" role="img" aria-label="Outlet water target versus outside temperature in degrees Celsius"><text x="12" y="24">Outlet water · °C</text><text x="230" y="264" text-anchor="middle">Outside · °C</text>';
+    for(let y=lo+5;y<hi;y+=Math.ceil((hi-lo)/60)*10)
+      svg += `<path stroke="#33485c" d="M44 ${Y(y)}H416"/><text text-anchor="end" x="35" y="${Y(y)+5}">${y}</text>`;
+    for(let x=Math.ceil(left/10)*10;x<=right;x+=10)
+      svg += `<text x="${X(x)}" y="234" text-anchor="middle">${x}</text>`;
+    if(limit!=null) {
+      svg += `<text text-anchor="end" x="427" y="24">Limit ${limit.toFixed(1)} °C</text>
+      <path stroke="#94a7ba" stroke-width="2" stroke-dasharray="5 5" d="M44 ${Y(raw(left))}L${X(knee)} ${Y(raw(knee))}"/>`;
+    }
+    svg += `<path stroke="#60e6c6" stroke-width="4" fill="none" stroke-linejoin="round" d="M44 ${Y(target(left))}L${X(knee)} ${Y(target(knee))}L416 ${Y(target(right))}"/>`;
+    if(air!=null) {
+      svg += `<path stroke="#a4bdce" stroke-dasharray="3 4" d="M${X(air)} 44V214"/><circle fill="#112336" stroke="#60e6c6" stroke-width="3" r="8" cx="${X(air)}" cy="${Y(target(air))}"/>`;
+      if(actual!=null) svg += `<circle fill="#ffb365" r="5" cx="${X(air)}" cy="${Y(actual)}"/>`;
+    }
+    this.el.querySelector(".plot").innerHTML = svg+"</svg>";
+    this.el.querySelector(".result").textContent = air==null ? "Outside temperature unavailable" :
+      `At ${air.toFixed(1)} °C outside · ${target(air).toFixed(1)} °C preview` +
+      (actual == null ? "" : ` · ${actual.toFixed(1)} °C actual`);
+  }
+}
 class PhnixCard extends HTMLElement {
   constructor() {
     super();
@@ -383,20 +467,28 @@ class PhnixCard extends HTMLElement {
       )}</div>`;
     } else if (this.tab === 2) {
       const settings = this.meta.settings || [];
-      const weather = this.meta.weather_compensation
-        ? panel("Weather compensation", this.rows([
-            ["ambient_temperature", "Outside"],
-            ["target_temp_after_compensation", "Compensated target"],
-            ["target_temp_after_limit", "Limited target"],
-          ]) + note("The controller sets the heating target. Update Configure if you switch to manual heating."))
-        : "";
-      main.innerHTML = `<div class="grid"><div class="stack">${controls}${weather}${panel(
+      if (!main.querySelector(".settingsGrid")) {
+        main.innerHTML = '<div class="grid settingsGrid"><div class="stack"><div class="curveSlot"></div><div class="controls"></div><div class="limits"></div></div><div class="advanced"></div></div>';
+      }
+      const slot = main.querySelector(".curveSlot");
+      slot.hidden = !this.meta.weather_compensation;
+      if (!slot.hidden) {
+        if (!this.curve || this.curveId !== id) {
+          this.curve = new CurvePreview();
+          this.curveId = id;
+        }
+        if (!slot.contains(this.curve.el)) slot.replaceChildren(this.curve.el);
+        this.curve.update(this, read);
+      }
+      main.querySelector(".controls").innerHTML = controls;
+      main.querySelector(".limits").innerHTML = panel(
         "Compressor limits",
         this.rows([
           ["number.minimum_compressor_frequency", "Minimum"],
           ["number.maximum_compressor_frequency", "Maximum"],
         ]) + note("Changes apply to the heat pump immediately."),
-      )}</div>${panel("Advanced settings", this.rows(settings) + note("Use the integration’s Configure dialog to select the model, meters and tariff."))}</div>`;
+      );
+      main.querySelector(".advanced").innerHTML = panel("Advanced settings", this.rows(settings) + note("Use the integration’s Configure dialog to select the model, meters and tariff."));
     } else {
       const history = (fault?.attributes?.history || []).map(note).join("");
       const missing = fault?.attributes?.missing_registers || [];

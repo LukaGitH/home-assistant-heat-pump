@@ -163,7 +163,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
                 )
             ]
         )
-        add_extra_js_url(hass, url + "?v=1.5.0")
+        add_extra_js_url(hass, url + "?v=1.5.1")
     for device_config in config.get(DOMAIN, []):
         hass.async_create_task(
             hass.config_entries.flow.async_init(
@@ -202,6 +202,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     sensors = SENSORS + ([DYNAMIC_TARGET] if weather else [])
     numbers = NUMBERS + ([HEATING_LIMIT] if limit else [])
     plan = PollPlan(sensors, numbers, SWITCHES, SELECTS)
+    if weather and entry.options.get("model") == "CH-HP15UIMPZM":
+        # Read-only candidates for the linear heating curve on this model.
+        plan.controls.update({1234, 1235})
     last_save = 0.0
     io_lock = asyncio.Lock()
 
@@ -255,7 +258,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         device.name,
         device.host,
         len(coordinator.data),
-        len(all_addresses()) + int(limit) + len(FAULTS),
+        len(plan.live | plan.controls | plan.slow | set(FAULTS)),
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 

@@ -117,7 +117,19 @@ class Metric(CoordinatorEntity, SensorEntity):
                 "missing_registers": sorted(self.device.plan.missing),
             }
         if self.key == "operating_state":
+            slope = self.device.raw(1234)
+            offset = self.device.raw(1235)
+            curve = None
+            if (
+                slope is not None
+                and 0 <= slope <= 35
+                and offset is not None
+                and 0 <= offset <= 850
+                and offset % 10 == 0
+            ):
+                curve = {"slope": slope / 10, "offset": offset // 10}
             return {
+                "curve_candidates": curve,
                 **self.device.card_meta,
                 "model": self.device.profile.model,
                 "brand": self.device.profile.brand,

@@ -26,6 +26,8 @@ regs = {
     2045: 381,
     1158: 460,
     1228: 460,
+    1234: 6,
+    1235: 450,
     1238: 770,
 }
 connections = 0
@@ -209,13 +211,20 @@ modbus:
             == "unavailable"
         )
         assert float(hass.states.get(selected).state) == 2458.8
-        await change({"weather_compensation": True, "heating_limit": True})
+        await change(
+            {
+                "weather_compensation": True,
+                "heating_limit": True,
+                "model": "CH-HP15UIMPZM",
+            }
+        )
         target = "number.phnix_khx_shared_heating_target_temperature"
         ceiling = "number.phnix_khx_shared_heating_outlet_limit"
         dynamic = "sensor.phnix_khx_shared_dynamic_heating_target"
         assert float(hass.states.get(dynamic).state) == 44.5
         assert float(hass.states.get(ceiling).state) == 46
         meta = hass.states.get("sensor.phnix_khx_shared_khx_operating_state").attributes
+        assert meta["curve_candidates"] == {"slope": 0.6, "offset": 45}
         assert meta["weather_compensation"] and meta["heating_limit"]
         assert meta["overrides"]["sensor.dynamic_heating_target"] == dynamic
         assert meta["overrides"]["number.heating_outlet_limit"] == ceiling
