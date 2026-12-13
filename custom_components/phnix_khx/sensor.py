@@ -110,6 +110,11 @@ class Metric(CoordinatorEntity, SensorEntity):
     @property
     def extra_state_attributes(self):
         monitor = self.device.monitor
+        if self.key == "electricity_today":
+            estimated = monitor.state.get("today", {}).get(
+                "estimated_input", False
+            ) or not monitor.options.get("power_sensor")
+            return {"source": "estimate" if estimated else "meter"}
         if self.key == "fault_status":
             return {
                 "active": monitor.active,

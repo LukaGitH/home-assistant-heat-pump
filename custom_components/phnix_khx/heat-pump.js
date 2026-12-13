@@ -425,6 +425,9 @@ class PhnixCard extends HTMLElement {
     const mode = status.state;
     const src = this.item("khx_thermal_source")?.state;
     const power = this.item("electrical_input")?.attributes || {};
+    const sampledEnergy = this.item("khx_electricity_today");
+    const estimatedDay =
+      (sampledEnergy?.attributes?.source ?? power.source) === "estimate";
     const fault = this.item("khx_fault_status");
     const active = fault?.attributes?.active || [];
     const row = (k, n) => this.row(k, n);
@@ -477,9 +480,11 @@ class PhnixCard extends HTMLElement {
       );
     if (this.tab === 0) {
       const daily = this.config.daily_entity;
-      const energy = daily
-        ? h.states[daily]
-        : this.item("khx_electricity_today");
+      const energy = daily ? h.states[daily] : sampledEnergy;
+      const estimated = daily && daily !== this.id("khx_electricity_today")
+        ? energy?.attributes?.source === "estimate"
+        : estimatedDay;
+      const energyLabel = estimated ? "Est. electricity today" : "Electricity today";
       const shown =
         valid(energy) && Number.isFinite(+energy.state)
           ? (+energy.state).toFixed(1) +
@@ -487,7 +492,7 @@ class PhnixCard extends HTMLElement {
             esc(energy.attributes.unit_of_measurement || "")
           : "--";
       const machine = `<button class="machine" data-help><div class="banner"><strong><i class="dot ${mode === "Fault" ? "alarm" : mode === "Defrosting" ? "ice" : ["Off", "Standby"].includes(mode) ? "" : "on"}"></i>${esc(mode)}</strong><span>${esc([this.meta.brand === "Unspecified" ? "" : this.meta.brand, this.meta.model].filter(Boolean).join(" "))} · ⓘ</span></div>${diagram(read, power.source === "estimate", src, this.config.animate, this.meta.badge)}</button>`;
-      main.innerHTML = `<div class="top"><div>${machine}${alerts}</div><div class="stack"><div class="two"><button class="tile" data-info="dhw_temperature">Hot water<b>${this.display("dhw_temperature")}</b></button><button class="tile" data-energy>Electricity today<b>${shown}</b></button></div>${controls}<div class="two">${switches}</div></div></div>`;
+      main.innerHTML = `<div class="top"><div>${machine}${alerts}</div><div class="stack"><div class="two"><button class="tile" data-info="dhw_temperature">Hot water<b>${this.display("dhw_temperature")}</b></button><button class="tile" data-energy>${energyLabel}<b>${shown}</b></button></div>${controls}<div class="two">${switches}</div></div></div>`;
     } else if (this.tab === 1) {
       main.innerHTML = `<div class="grid">${panel(
         "Power and efficiency",
@@ -502,7 +507,7 @@ class PhnixCard extends HTMLElement {
       ${panel(
         "Energy and cost",
         this.rows([
-          ["khx_electricity_today", "Sampled electricity today"],
+          ["khx_electricity_today", estimatedDay ? "Est. electricity today" : "Sampled electricity today"],
           ["khx_heat_today", "Thermal energy today"],
           ["khx_cop_today", "Energy ratio today"],
           ["khx_cop_month", "Energy ratio this month"],

@@ -136,6 +136,8 @@ class Monitor:
                         today["minimum"] = today.get("minimum", 0) + dt
                 if was_defrost:
                     today["defrost_time"] = today.get("defrost_time", 0) + dt
+                if old_w is not None and not self.options.get("power_sensor"):
+                    today["estimated_input"] = True
                 for bucket in [today, state["monthly"]]:
                     if old_w is not None:
                         bucket["input"] = bucket.get("input", 0) + old_w * dt / 3600000

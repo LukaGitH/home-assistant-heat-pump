@@ -57,7 +57,7 @@ type: custom:phnix-khx-card
 entity: sensor.phnix_khx_shared_khx_operating_state
 ```
 
-For direct mode use `sensor.khx_operating_state`. The card uses the device's entity registry mappings. Optional `daily_entity` points to an existing daily energy meter. Without it, the card uses sampled electricity since local midnight or installation. Optional `animate: true` or `false` overrides the browser's motion preference.
+For direct mode use `sensor.khx_operating_state`. The card uses the device's entity registry mappings. Optional `daily_entity` points to an existing daily energy meter. Without it, the card uses sampled electricity since local midnight or installation. **Est. electricity today** means the total includes estimates from heat pump voltage and current. If a meter is added partway through the day, the sampled total keeps this label until midnight. Optional `animate: true` or `false` overrides the browser's motion preference.
 
 - **Overview** shows the actual controller mode, fan RPM, temperatures, compressor frequency and operating controls. Tap a value in Operating settings to edit it in Home Assistant. The pipes indicate the circulation pump command. Animation speed is illustrative.
 - **Performance** compares electrical sources, thermal power, COP, daily energy and cost, with history graphs when Recorder is enabled.

@@ -39,6 +39,25 @@ class TestMonitor(unittest.IsolatedAsyncioTestCase):
         self.opts = {"power_sensor": "w"}
         self.time = datetime(2026, 1, 1, 12, tzinfo=UTC)
 
+    def test_estimated_input_survives_meter_change_until_midnight(self):
+        monitor = Monitor({}, {}, 10)
+        data = self.data | {2062: 230, 2057: 40}
+        for seconds in (0, 10):
+            monitor.update(
+                data, self.time + timedelta(seconds=seconds), self.inputs.get
+            )
+        self.assertTrue(monitor.state["today"]["estimated_input"])
+        meter = Monitor(monitor.state, self.opts, 10)
+        for seconds in (20, 30):
+            meter.update(data, self.time + timedelta(seconds=seconds), self.inputs.get)
+        self.assertTrue(meter.state["today"]["estimated_input"])
+        for seconds in (0, 10):
+            meter.update(
+                data, self.time + timedelta(days=1, seconds=seconds), self.inputs.get
+            )
+        self.assertNotIn("estimated_input", meter.state["today"])
+        self.assertGreater(meter.values["electricity_today"], 0)
+
     def test_heat(self):
         def calc(**options):
             return performance(self.data, self.opts | options, self.inputs.get)
