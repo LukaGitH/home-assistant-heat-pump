@@ -1,13 +1,12 @@
 """Config flow for Phnix KHX heat pumps."""
 from __future__ import annotations
 
+import homeassistant.helpers.config_validation as cv
 import voluptuous as vol
-
 from homeassistant import config_entries
 from homeassistant.config_entries import OptionsFlowWithReload
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PORT
 from homeassistant.core import HomeAssistant, callback
-import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
@@ -24,6 +23,7 @@ from .const import (
     DOMAIN,
 )
 from .modbus import ModbusClient, ModbusError
+from .shared import SharedHubClient
 
 
 def _schema(defaults: dict | None = None) -> vol.Schema:
@@ -69,6 +69,47 @@ class PhnixKHXConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     async def async_step_user(self, user_input: dict | None = None) -> dict:
+        return self.async_show_menu(step_id="user", menu_options=["shared", "direct"])
+
+    async def async_step_shared(self, user_input: dict | None = None) -> dict:
+        """Check the existing hub without opening a separate TCP connection."""
+        errors = {}
+        if user_input is not None:
+            hub = user_input["hub"].strip()
+            slave = user_input[CONF_SLAVE]
+            identity = f"hub:{hub}:{slave}"
+            await self.async_set_unique_id(identity)
+            self._abort_if_unique_id_configured()
+            try:
+                await SharedHubClient(self.hass, hub, slave).read_register(1012)
+            except ModbusError:
+                errors["base"] = "hub_unavailable"
+            else:
+                return self.async_create_entry(
+                    title=user_input[CONF_NAME],
+                    data={
+                        "hub": hub,
+                        CONF_HOST: identity,
+                        CONF_SLAVE: slave,
+                        CONF_SCAN_INTERVAL: user_input[CONF_SCAN_INTERVAL],
+                    },
+                )
+        defaults = user_input or {}
+        return self.async_show_form(
+            step_id="shared",
+            data_schema=vol.Schema({
+                vol.Required(CONF_NAME, default=defaults.get(CONF_NAME, DEFAULT_NAME)): cv.string,
+                vol.Required("hub", default=defaults.get("hub", "waveshare1")): cv.string,
+                vol.Required(CONF_SLAVE, default=defaults.get(CONF_SLAVE, 1)): vol.All(
+                    cv.positive_int, vol.Range(min=1, max=247)
+                ),
+                vol.Required(CONF_SCAN_INTERVAL, default=defaults.get(CONF_SCAN_INTERVAL, 30)):
+                    vol.All(cv.positive_int, vol.Range(min=1, max=3600)),
+            }),
+            errors=errors,
+        )
+
+    async def async_step_direct(self, user_input: dict | None = None) -> dict:
         """Ask for the name and Modbus TCP connection details."""
         errors: dict[str, str] = {}
         if user_input is not None:
@@ -92,7 +133,7 @@ class PhnixKHXConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 errors["base"] = "cannot_connect"
 
         return self.async_show_form(
-            step_id="user",
+            step_id="direct",
             data_schema=_schema(user_input),
             errors=errors,
         )

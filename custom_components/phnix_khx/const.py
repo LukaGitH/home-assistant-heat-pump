@@ -31,10 +31,11 @@ SENSORS: list[dict] = [
     {"key": "fan_speed", "name": "Fan Speed", "address": 2074, "scale": 1, "precision": 0, "device_class": None, "unit": 'RPM', "signed": False},
     {"key": "fan_2_speed", "name": "Fan 2 Speed", "address": 2075, "scale": 1, "precision": 0, "device_class": None, "unit": 'RPM', "signed": False},
     {"key": "low_pressure", "name": "Low Pressure", "address": 2069, "scale": 0.1, "precision": 1, "device_class": None, "unit": 'Bar', "signed": True},
-    {"key": "target_after_limit", "name": "Target Temp After Limit", "address": 2013, "scale": 0.1, "precision": 1, "device_class": 'temperature', "unit": '°C', "signed": True},
-    {"key": "target_after_compensation", "name": "Target Temp After Compensation", "address": 2014, "scale": 0.1, "precision": 1, "device_class": 'temperature', "unit": '°C', "signed": True},
+    {"key": "target_after_limit", "object_id": "target_temp_after_limit", "name": "Target Temp After Limit", "address": 2013, "scale": 0.1, "precision": 1, "device_class": 'temperature', "unit": '°C', "signed": True},
+    {"key": "target_after_compensation", "object_id": "target_temp_after_compensation", "name": "Target Temp After Compensation", "address": 2014, "scale": 0.1, "precision": 1, "device_class": 'temperature', "unit": '°C', "signed": True},
     {"key": "output_bits", "name": "Output Bits", "address": 2019, "scale": 1, "precision": 0, "device_class": None, "unit": None, "signed": False},
     {"key": "switch_bits", "name": "Switch Bits", "address": 2034, "scale": 1, "precision": 0, "device_class": None, "unit": None, "signed": False},
+    {"key": "operating_mode", "name": "Operating Mode Code", "address": 1012, "scale": 1, "precision": 0, "device_class": None, "unit": None, "signed": False},
     {"key": "power_state", "name": "Power State", "address": 2011, "scale": 1, "precision": 0, "device_class": None, "unit": None, "signed": False},
     {"key": "run_mode_state", "name": "Run Mode State", "address": 2012, "scale": 1, "precision": 0, "device_class": None, "unit": None, "signed": False},
 ]
@@ -54,20 +55,20 @@ NUMBERS: list[dict] = [
     {"key": "max_defrosting_time", "name": "Max Defrosting Time", "address": 1124, "scale": 1.0, "min": 0, "max": 20, "step": 1, "unit": 'min'},
     {"key": "force_switch_mode_time", "name": "Force Switch Mode Time", "address": 1045, "scale": 1.0, "min": 1, "max": 300, "step": 1, "unit": 'min'},
     {"key": "max_outlet_water_temperature", "name": "Max Outlet Water Temperature", "address": 1238, "scale": 0.1, "min": 40, "max": 95, "step": 0.1, "unit": '°C'},
-    {"key": "min_compressor_frequency", "name": "Minimum Compressor Frequency", "address": 1219, "scale": 1.0, "min": 20, "max": 60, "step": 1, "unit": 'Hz', "paired_limit": 1220, "is_minimum": True},
-    {"key": "max_compressor_frequency", "name": "Maximum Compressor Frequency", "address": 1220, "scale": 1.0, "min": 30, "max": 120, "step": 1, "unit": 'Hz', "paired_limit": 1219, "is_minimum": False},
+    {"key": "min_compressor_frequency", "object_id": "minimum_compressor_frequency", "name": "Minimum Compressor Frequency", "address": 1219, "scale": 1.0, "min": 20, "max": 60, "step": 1, "unit": 'Hz', "paired_limit": 1220, "is_minimum": True},
+    {"key": "max_compressor_frequency", "object_id": "maximum_compressor_frequency", "name": "Maximum Compressor Frequency", "address": 1220, "scale": 1.0, "min": 30, "max": 120, "step": 1, "unit": 'Hz', "paired_limit": 1219, "is_minimum": False},
 ]
 
 # (key, name, address, on, off, note)
 SWITCHES: list[dict] = [
-    {"key": "power", "name": "Power", "address": 1011, "on": 1, "off": 0, "note": '1011 power command'},
+    {"key": "power", "object_id": "power_on_off", "name": "Power", "address": 1011, "on": 1, "off": 0, "note": '1011 power command'},
     {"key": "silent_mode", "name": "Silent Mode", "address": 1016, "on": 2, "off": 0, "note": '1016 silent: on=2 off=0'},
     {"key": "manual_pump_control", "name": "Manual Pump Control", "address": 1202, "on": 1, "off": 0, "note": 'P06 Main Circulation Pump Manual Control'},
 ]
 
 # (key, name, address, options, values, note)
 SELECTS: list[dict] = [
-    {"key": "operating_mode", "name": "Operating Mode", "address": 1012, "options": ['Hot water', 'Heating', 'Cooling', 'Hot water + heating', 'Hot water + cooling'], "values": [0, 1, 2, 3, 4], "note": '1012 mode command'},
+    {"key": "operating_mode", "object_id": "heat_pump_operating_mode", "name": "Operating Mode", "address": 1012, "options": ['Hot water', 'Heating', 'Cooling', 'Hot water + heating', 'Hot water + cooling'], "values": [0, 1, 2, 3, 4], "note": '1012 mode command'},
     {"key": "circulation_pump_mode", "name": "Circulation Pump Mode", "address": 1197, "options": ['Always On', 'Saving', 'Interval'], "values": [0, 1, 2], "note": 'P01 Main Circulation Pump Operation Mode'},
     {"key": "dhw_pump_mode", "name": "DHW Pump Mode", "address": 1201, "options": ['Always On', 'Saving', 'Interval'], "values": [0, 1, 2], "note": 'P05 DHW Pump Operation Mode'},
     {"key": "electric_heater_location", "name": "Electric Heater Location", "address": 1173, "options": ['Not Used', 'Waterline', 'Water Tank'], "values": [0, 1, 2], "note": 'R35 Location of Electric Heater'},

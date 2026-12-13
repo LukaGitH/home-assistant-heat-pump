@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-import logging
 
 from homeassistant.components.number import NumberDeviceClass, NumberEntity, NumberMode
 from homeassistant.config_entries import ConfigEntry
@@ -14,8 +13,6 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from . import PhnixKHXDevice
 from .const import DOMAIN, NUMBERS
 from .modbus import ModbusError
-
-_LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_entry(
@@ -47,6 +44,7 @@ class PhnixKHXNumber(CoordinatorEntity, NumberEntity):
         self._scale = spec["scale"]
         self._attr_unique_id = f"{device.host}_{spec['key']}"
         self._attr_name = spec["name"]
+        self.entity_id = device.entity_id("number", spec)
         self._attr_native_unit_of_measurement = spec["unit"]
         self._attr_native_min_value = spec["min"]
         self._attr_native_max_value = spec["max"]
@@ -67,16 +65,16 @@ class PhnixKHXNumber(CoordinatorEntity, NumberEntity):
         return self._device.value(self._address, self._scale, signed=True)
 
     async def async_set_native_value(self, value: float) -> None:
-        raw = int(round(value / self._scale)) & 0xFFFF
+        raw = round(value / self._scale) & 0xFFFF
         try:
             await self._async_write_register(raw)
         except ModbusError as err:
-            _LOGGER.error("write %s=%s failed: %s", self._spec["key"], value, err)
+            raise HomeAssistantError(f"Could not set {self.name}: {err}") from err
 
     async def _async_write_register(self, raw: int) -> None:
         await self._device.client.write_register(self._address, raw)
         self._device.coordinator.data[self._address] = raw
-        self.async_write_ha_state()
+        self._device.coordinator.async_update_listeners()
 
 
 class PhnixKHXCompressorLimit(PhnixKHXNumber):

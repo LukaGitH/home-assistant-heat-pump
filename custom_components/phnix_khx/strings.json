@@ -2,7 +2,7 @@
   "title": "Phnix KHX Heat Pump",
   "config": {
     "step": {
-      "user": {
+      "direct": {
         "title": "Connect to Phnix KHX",
         "description": "Enter the Modbus TCP gateway settings for your heat pump.",
         "data": {
@@ -12,11 +12,29 @@
           "slave": "Slave address (1–247)",
           "scan_interval": "Polling interval (seconds)"
         }
+      },
+      "user": {
+        "title": "Connect your heat pump",
+        "menu_options": {
+          "shared": "Share an existing Home Assistant Modbus hub",
+          "direct": "Connect directly to a TCP gateway"
+        }
+      },
+      "shared": {
+        "title": "Share a Modbus hub",
+        "description": "Keep the existing Modbus YAML enabled. Both sets of controls operate the same heat pump.",
+        "data": {
+          "name": "Name",
+          "hub": "Modbus hub name",
+          "slave": "Slave address (1–247)",
+          "scan_interval": "Polling interval (seconds)"
+        }
       }
     },
     "error": {
       "cannot_connect": "Could not connect to the heat pump. Check the host, port, unit ID, and network connection.",
-      "invalid_slave": "Enter a whole-number slave address."
+      "invalid_slave": "Enter a whole-number slave address.",
+      "hub_unavailable": "Cannot read the selected hub. Check the Modbus YAML hub name and slave address."
     },
     "abort": {
       "already_configured": "This heat pump is already configured."

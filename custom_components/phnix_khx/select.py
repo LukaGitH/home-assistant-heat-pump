@@ -6,6 +6,7 @@ import logging
 from homeassistant.components.select import SelectEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -46,6 +47,7 @@ class PhnixKHXSelect(CoordinatorEntity, SelectEntity):
         self._values = list(spec["values"])
         self._attr_unique_id = f"{device.host}_{spec['key']}"
         self._attr_name = spec["name"]
+        self.entity_id = device.entity_id("select", spec)
         self._attr_options = self._options
         self._attr_icon = "mdi:form-list-box"
         self._attr_device_info = {
@@ -74,7 +76,6 @@ class PhnixKHXSelect(CoordinatorEntity, SelectEntity):
         try:
             await self._device.client.write_register(self._address, raw)
         except ModbusError as err:
-            _LOGGER.error("write %s=%s failed: %s", self._spec["key"], option, err)
-            return
+            raise HomeAssistantError(f"Could not set {self.name}: {err}") from err
         self._device.coordinator.data[self._address] = raw
-        self.async_write_ha_state()
+        self._device.coordinator.async_update_listeners()

@@ -4,12 +4,12 @@ from __future__ import annotations
 import logging
 from datetime import timedelta
 
+import homeassistant.helpers.config_validation as cv
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
-import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import (
@@ -29,6 +29,7 @@ from .const import (
     SWITCHES,
 )
 from .modbus import ModbusClient, ModbusError
+from .shared import SharedHubClient
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.NUMBER, Platform.SWITCH, Platform.SELECT]
@@ -52,7 +53,7 @@ class PhnixKHXDevice:
     """Runtime objects shared by the entities for one heat pump."""
 
     def __init__(self, name: str, host: str, port: int, slave: int,
-                 client: ModbusClient,
+                 client: ModbusClient | SharedHubClient,
                  coordinator: DataUpdateCoordinator[dict[int, int]]) -> None:
         self.name = name
         self.host = host
@@ -60,6 +61,11 @@ class PhnixKHXDevice:
         self.slave = slave
         self.client = client
         self.coordinator = coordinator
+
+    def entity_id(self, domain: str, spec: dict) -> str:
+        """Keep shared controls separate from the existing YAML entities."""
+        prefix = "phnix_khx_shared_" if isinstance(self.client, SharedHubClient) else ""
+        return f"{domain}.{prefix}{spec.get('object_id', spec['key'])}"
 
     def raw(self, address: int) -> int | None:
         """Return a raw register value."""
@@ -102,11 +108,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         CONF_SLAVE: entry_values.get(CONF_SLAVE, DEFAULT_SLAVE),
         CONF_SCAN_INTERVAL: entry_values.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
     }
-    client = ModbusClient(
-        host=values[CONF_HOST],
-        port=values[CONF_PORT],
-        unit=values[CONF_SLAVE],
-    )
+    client: ModbusClient | SharedHubClient
+    if "hub" in entry_values:
+        client = SharedHubClient(hass, entry_values["hub"], values[CONF_SLAVE])
+    else:
+        client = ModbusClient(values[CONF_HOST], values[CONF_PORT], values[CONF_SLAVE])
 
     async def _update() -> dict[int, int]:
         try:

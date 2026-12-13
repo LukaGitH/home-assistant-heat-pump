@@ -1,0 +1,157 @@
+title: Heat pump
+views:
+  - title: Overview
+    path: overview
+    icon: mdi:heat-pump
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Water circuit
+            icon: mdi:water-thermometer
+          - type: tile
+            entity: sensor.phnix_khx_shared_water_in_temperature
+            name: Return
+            icon: mdi:thermometer-chevron-down
+            color: blue
+          - type: tile
+            entity: sensor.phnix_khx_shared_water_out_temperature
+            name: Supply
+            icon: mdi:thermometer-chevron-up
+            color: deep-orange
+          - type: tile
+            entity: sensor.phnix_khx_shared_dhw_temperature
+            name: Hot water
+            icon: mdi:water-boiler
+            color: amber
+          - type: tile
+            entity: sensor.phnix_khx_shared_ambient_temperature
+            name: Outside
+            icon: mdi:weather-partly-cloudy
+            color: teal
+          - type: history-graph
+            title: Last 6 hours
+            hours_to_show: 6
+            entities:
+              - entity: sensor.phnix_khx_shared_water_in_temperature
+                name: Return
+              - entity: sensor.phnix_khx_shared_water_out_temperature
+                name: Supply
+              - entity: sensor.phnix_khx_shared_dhw_temperature
+                name: Hot water
+      - type: grid
+        cards:
+          - type: heading
+            heading: Controls
+            icon: mdi:tune
+          - type: tile
+            entity: switch.phnix_khx_shared_power_on_off
+            name: Power
+            icon: mdi:power
+            tap_action:
+              action: toggle
+              confirmation:
+                text: Change heat pump power?
+            icon_tap_action:
+              action: none
+          - type: tile
+            entity: switch.phnix_khx_shared_silent_mode
+            name: Quiet
+            icon: mdi:volume-low
+            tap_action:
+              action: toggle
+          - type: entities
+            show_header_toggle: false
+            entities:
+              - entity: select.phnix_khx_shared_heat_pump_operating_mode
+                name: Mode
+                icon: mdi:heat-pump
+              - type: section
+                label: Target temperatures
+              - entity: number.phnix_khx_shared_heating_target_temperature
+                name: Heating
+                icon: mdi:radiator
+              - entity: number.phnix_khx_shared_dhw_target_temperature
+                name: Hot water
+                icon: mdi:water-boiler
+              - entity: number.phnix_khx_shared_cooling_target_temperature
+                name: Cooling
+                icon: mdi:snowflake
+          - type: markdown
+            content: Changes here control the same heat pump as your existing automations.
+      - type: grid
+        cards:
+          - type: heading
+            heading: Equipment
+            icon: mdi:engine-outline
+          - type: sensor
+            entity: sensor.phnix_khx_shared_compressor_speed
+            name: Compressor
+            icon: mdi:sine-wave
+            graph: line
+            hours_to_show: 6
+          - type: entities
+            show_header_toggle: false
+            entities:
+              - entity: sensor.phnix_khx_shared_fan_speed
+                name: Fan
+                icon: mdi:fan
+              - entity: sensor.phnix_khx_shared_coil_temperature
+                name: Coil
+              - entity: sensor.phnix_khx_shared_exhaust_temperature
+                name: Exhaust
+              - entity: sensor.phnix_khx_shared_ac_input_current
+                name: Input current
+              - entity: sensor.phnix_khx_shared_ac_input_voltage
+                name: Input voltage
+              - entity: sensor.phnix_khx_shared_low_pressure
+                name: Low pressure
+  - title: Diagnostics
+    path: diagnostics
+    icon: mdi:chart-timeline-variant
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: entities
+            title: Controller readings
+            entities:
+              - entity: sensor.phnix_khx_shared_power_state
+                name: Power state
+              - entity: sensor.phnix_khx_shared_run_mode_state
+                name: Run mode
+              - entity: sensor.phnix_khx_shared_operating_mode
+                name: Requested mode
+              - entity: sensor.phnix_khx_shared_target_temp_after_limit
+                name: Limited target
+              - entity: sensor.phnix_khx_shared_target_temp_after_compensation
+                name: Compensated target
+              - entity: sensor.phnix_khx_shared_fan_2_speed
+                name: Second fan
+              - entity: sensor.phnix_khx_shared_dc_bus_voltage
+                name: DC bus
+              - entity: sensor.phnix_khx_shared_output_bits
+                name: Output bits
+              - entity: sensor.phnix_khx_shared_switch_bits
+                name: Switch bits
+      - type: grid
+        cards:
+          - type: history-graph
+            title: Daily temperatures
+            hours_to_show: 24
+            entities:
+              - entity: sensor.phnix_khx_shared_ambient_temperature
+                name: Outside
+              - entity: sensor.phnix_khx_shared_water_out_temperature
+                name: Supply
+              - entity: sensor.phnix_khx_shared_dhw_temperature
+                name: Hot water
+          - type: history-graph
+            title: Compressor activity
+            hours_to_show: 24
+            entities:
+              - entity: sensor.phnix_khx_shared_compressor_speed
+                name: Frequency

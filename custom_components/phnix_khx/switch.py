@@ -1,19 +1,16 @@
 """Switch platform for Phnix KHX - on/off settings."""
 from __future__ import annotations
 
-import logging
-
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import PhnixKHXDevice
 from .const import DOMAIN, SWITCHES
 from .modbus import ModbusError
-
-_LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_entry(
@@ -44,6 +41,7 @@ class PhnixKHXSwitch(CoordinatorEntity, SwitchEntity):
         self._off = spec["off"]
         self._attr_unique_id = f"{device.host}_{spec['key']}"
         self._attr_name = spec["name"]
+        self.entity_id = device.entity_id("switch", spec)
         self._attr_icon = "mdi:power"
         self._attr_device_info = {
             "identifiers": {(DOMAIN, device.host, device.port, device.slave)},
@@ -61,10 +59,9 @@ class PhnixKHXSwitch(CoordinatorEntity, SwitchEntity):
         try:
             await self._device.client.write_register(self._address, value)
         except ModbusError as err:
-            _LOGGER.error("write %s=%s failed: %s", self._spec["key"], value, err)
-            return
+            raise HomeAssistantError(f"Could not set {self.name}: {err}") from err
         self._device.coordinator.data[self._address] = value
-        self.async_write_ha_state()
+        self._device.coordinator.async_update_listeners()
 
     async def async_turn_on(self, **kwargs) -> None:
         await self._write(self._on)

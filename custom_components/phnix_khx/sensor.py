@@ -40,6 +40,7 @@ class PhnixKHXSensor(CoordinatorEntity, SensorEntity):
         self._signed = spec["signed"]
         self._attr_unique_id = f"{device.host}_{spec['key']}"
         self._attr_name = spec["name"]
+        self.entity_id = device.entity_id("sensor", spec)
         self._attr_native_unit_of_measurement = spec["unit"]
         self._attr_suggested_display_precision = spec["precision"]
         if spec["device_class"]:

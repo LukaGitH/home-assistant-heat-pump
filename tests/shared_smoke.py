@@ -1,0 +1,136 @@
+"""Run from the repository root with PYTHONPATH=. python tests/shared_smoke.py.
+
+Uses a temporary Home Assistant configuration and a loopback Modbus simulator.
+"""
+
+import asyncio
+import os
+import re
+import struct
+import tempfile
+from pathlib import Path
+
+import yaml
+from homeassistant import bootstrap, runner
+
+regs = {1012: 1, 2045: 381, 1158: 460}
+connections = 0
+
+
+async def server(r, w):
+    global connections
+    connections += 1
+    try:
+        while True:
+            t, p, l, u, f, a, v = struct.unpack(">HHHBBHH", await r.readexactly(12))
+            assert p == 0 and l == 6 and u == 1 and f in (3, 6)
+            if f == 6:
+                regs[a] = v
+            body = (
+                struct.pack(">BBH", 3, 2, regs.get(a, 1))
+                if f == 3
+                else struct.pack(">BHH", 6, a, v)
+            )
+            w.write(struct.pack(">HHHB", t, 0, len(body) + 1, u) + body)
+            await w.drain()
+    except asyncio.IncompleteReadError:
+        pass
+    finally:
+        w.close()
+
+
+async def main(d):
+    srv = await asyncio.start_server(server, "127.0.0.1", 0)
+    try:
+        os.symlink(os.path.abspath("custom_components"), d + "/custom_components")
+        await asyncio.to_thread(
+            Path(d, "configuration.yaml").write_text,
+            f"""modbus:
+  - name: waveshare1
+    host: 127.0.0.1
+    type: tcp
+    port: {srv.sockets[0].getsockname()[1]}
+    sensors:
+      - name: Water IN Temperature
+        slave: 1
+        address: 2045
+        scale: 0.1
+        precision: 1
+        scan_interval: 5
+""",
+        )
+        hass = await bootstrap.async_setup_hass(
+            runner.RuntimeConfig(config_dir=d, skip_pip=True)
+        )
+        await hass.async_start()
+        await asyncio.sleep(1)
+        flow = hass.config_entries.flow
+        step = await flow.async_init("phnix_khx", context={"source": "user"})
+
+        step = await flow.async_configure(step["flow_id"], {"next_step_id": "shared"})
+
+        step = await flow.async_configure(
+            step["flow_id"],
+            {"name": "Phnix KHX", "hub": "waveshare1", "slave": 1, "scan_interval": 30},
+        )
+
+        await hass.async_block_till_done()
+        ids = set(hass.states.async_entity_ids())
+
+        dashboard = yaml.safe_load(
+            await asyncio.to_thread(Path("dashboards/heat-pump.yaml").read_text)
+        )
+        refs = set(re.findall(r"[a-z]+\.phnix_khx_shared_\w+", str(dashboard)))
+        print("Dashboard refs", len(refs), "missing", refs - ids)
+        assert refs and refs <= ids
+        assert len([x for x in ids if ".phnix_khx_shared_" in x]) == 43
+        for x in (
+            "sensor.water_in_temperature",
+            "sensor.phnix_khx_shared_water_in_temperature",
+        ):
+            assert float(hass.states.get(x).state) == 38.1
+        for domain, action, key, args, addr, val in [
+            (
+                "number",
+                "set_value",
+                "heating_target_temperature",
+                {"value": 44.5},
+                1158,
+                445,
+            ),
+            (
+                "select",
+                "select_option",
+                "heat_pump_operating_mode",
+                {"option": "Cooling"},
+                1012,
+                2,
+            ),
+            ("switch", "turn_off", "silent_mode", {}, 1016, 0),
+        ]:
+            await hass.services.async_call(
+                domain,
+                action,
+                dict(entity_id=domain + ".phnix_khx_shared_" + key, **args),
+                blocking=True,
+            )
+            assert regs[addr] == val
+        assert hass.states.get("sensor.phnix_khx_shared_operating_mode").state == "2"
+        assert connections == 1, connections
+        print("PASSED single connection and writes")
+        await hass.async_stop()
+    finally:
+        srv.close()
+        await srv.wait_closed()
+
+
+if __name__ == "__main__":
+
+    async def run():
+        config = tempfile.TemporaryDirectory()
+        try:
+            await main(config.name)
+        finally:
+            await asyncio.to_thread(config.cleanup)
+
+    asyncio.run(run())
