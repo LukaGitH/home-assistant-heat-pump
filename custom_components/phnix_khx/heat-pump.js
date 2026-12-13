@@ -517,8 +517,7 @@ class PhnixCard extends HTMLElement {
       main.innerHTML = `<div class="grid">${panel(
         "Power and efficiency",
         this.rows([
-          ["electrical_input", "Electrical input"],
-          ["estimated_electrical_input", "Pump estimate"],
+          ["electrical_input", power.source === "estimate" ? "Estimated electrical input" : "Electrical input"],
           ["khx_heating_power", "Thermal power"],
           ...(showFlow ? [["khx_estimated_flow", "Estimated water flow"]] : []),
           ["khx_cop", "COP"],

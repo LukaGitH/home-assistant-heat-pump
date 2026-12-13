@@ -105,9 +105,6 @@ views:
               - entity: sensor.phnix_khx_shared_electrical_input
                 name: Electrical input
                 icon: mdi:flash
-              - entity: sensor.phnix_khx_shared_estimated_electrical_input
-                name: Pump estimate
-                icon: mdi:calculator
               - entity: sensor.phnix_khx_shared_ac_input_current
                 name: Input current
               - entity: sensor.phnix_khx_shared_ac_input_voltage
