@@ -163,7 +163,11 @@ button.row b{color:var(--primary-color)}button.row:hover{background:var(--second
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .tile{border:1px solid var(--divider-color);border-radius:14px;text-align:left;background:var(--card-background-color);padding:10px 12px;min-height:56px}
 .tile b{display:block;font-size:16px;font-weight:500}.tile ha-icon{margin-right:5px;--mdc-icon-size:19px;color:var(--primary-color)}
-.activeSwitch{background:color-mix(in srgb,#19bf99 10%,var(--card-background-color))}
+.tile[data-switch]{position:relative;padding-right:34px}
+.tile[data-switch]::after{content:"";position:absolute;top:50%;right:14px;transform:translateY(-50%);width:12px;height:12px;border-radius:50%;background:var(--divider-color)}
+.tile.activeSwitch{background:color-mix(in srgb,#ffc400 14%,var(--card-background-color));border-color:#e8ae18}
+.tile.activeSwitch::after{background:#ffdf36;box-shadow:0 0 0 1px #e6ae12,0 0 7px #ffd329,0 0 15px #ffc400aa}
+.tile.activeSwitch ha-icon{color:#ffcf24;filter:drop-shadow(0 0 3px #f6b90088)}
 .signals .row{font:13px/1.35 ui-monospace,monospace;min-height:34px}.signals b{white-space:nowrap}
 dialog{background:var(--card-background-color);color:inherit;border:1px solid var(--divider-color);width:min(420px,90vw);border-radius:18px;padding:22px;box-shadow:0 10px 55px #0005}dialog::backdrop{background:#0006}
 dialog button{float:right;padding:8px 20px;border-radius:24px;background:#79dfcc;color:#102631}

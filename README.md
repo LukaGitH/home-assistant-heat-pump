@@ -20,10 +20,7 @@ Look for the model number on your heat pump's nameplate. **644** is a product co
 
 The [C&H register table](https://cooperandhunter.ua/split/files/docs/support_20250424153717540.pdf#page=65) documents water inlet (2045), water outlet (2046), outdoor temperature (2048), compressor frequency (2072) and fan speed (2074). These matches do not establish that every control works across models.
 
-### Other Cooper & Hunter nameplates with unknown compatibility
-
-- **CH-HP15UIMPZK** ends in K. The manual cover lists the tested **CH-HP15UIMPZM**, which ends in M.
-- **CH-HP28UIMPZM, CH-HP44UIMZM, CH-HP75UIMZM and CH-HP110UIMZM** appear in the [EcoPower catalogue](https://www.cooperandhunter.com/rks/catalog/ecopower-heat-pump/). We have no verified matching register map for these models. Avoid using the integration's controls until the specific controller's write addresses and limits have been confirmed.
+**CH-HP15UIMPZK** remains unverified. Check the last letter on your nameplate. The tested **CH-HP15UIMPZM** ends in M.
 
 ### How to check an unverified model or another brand
 
