@@ -1,5 +1,5 @@
 // Self-contained Lovelace card. No network requests or external dependencies.
-function diagram(read, estimated, thermal, animate, badge) {
+function diagram(read, estimated, thermal, animate, badge, mode) {
   const outside = read("ambient_temperature"),
     coil = read("coil_temperature");
   const watts = read("electrical_input"),
@@ -18,6 +18,14 @@ function diagram(read, estimated, thermal, animate, badge) {
   const hot = "#ff996e",
     cold = "#69ccff",
     mint = "#66e5c4";
+  const modeColor = {
+    Heating: mint,
+    Cooling: cold,
+    Defrosting: "#b3ebff",
+    "Hot water": hot,
+    Disinfection: "#ffd47a",
+    Fault: "#ff8080",
+  }[mode] || "#b5c8dd";
   const out = inlet != null && outlet != null && outlet < inlet ? cold : hot;
   const inc = out === hot ? cold : hot;
   const num = (x, decimals = 0) => (x == null ? "--" : x.toFixed(decimals));
@@ -78,7 +86,7 @@ function diagram(read, estimated, thermal, animate, badge) {
  <circle r="18" fill="url(#case)" stroke="#101923" stroke-width="3"/><circle r="6" fill="#232f39"/>
 </g>
 `;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 494" width="100%" role="img" aria-label="Heat pump, water out ${num(outlet, 1)} °C, water in ${num(inlet, 1)} °C, fan ${num(rpm)} RPM, compressor ${num(hz)} Hz, outside ${num(outside, 1)} °C, coil ${num(coil, 1)} °C, ${estimated ? "estimated input" : "input"} ${num(watts, 0)} W, COP ${num(cop, 1)}, estimated heating ${num(heating, 2)} kW" style="display:block;font-family:Roboto,Arial,sans-serif;font-variant-numeric:tabular-nums">
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 494" width="100%" role="img" aria-label="Heat pump, ${esc(mode)}, water out ${num(outlet, 1)} °C, water in ${num(inlet, 1)} °C, fan ${num(rpm)} RPM, compressor ${num(hz)} Hz, outside ${num(outside, 1)} °C, coil ${num(coil, 1)} °C, ${estimated ? "estimated input" : "input"} ${num(watts, 0)} W, COP ${num(cop, 1)}, estimated heating ${num(heating, 2)} kW" style="display:block;font-family:Roboto,Arial,sans-serif;font-variant-numeric:tabular-nums">
 <defs>
  <radialGradient id="sky" cx="25%" cy="35%" r="80%"><stop stop-color="#234057"/><stop offset="1" stop-color="#101c2c"/></radialGradient>
  <linearGradient id="case" x2=".8" y2="1"><stop stop-color="#75808a"/><stop offset=".35" stop-color="#505d69"/><stop offset="1" stop-color="#2e3743"/></linearGradient>
@@ -93,8 +101,8 @@ ${text(29, 39, "Outside", 21, "#b5c8dd")}
 ${text(112, 39, num(outside, 1) + " °C", 25, "#f3f8ff", 600)}
 ${text(259, 39, "Coil", 21, "#b5c8dd")}
 ${text(309, 39, num(coil, 1) + " °C", 25, "#f3f8ff", 600)}
-<circle cx="492" cy="31" r="5.5" fill="${running ? mint : "#94a5b5"}"/>
-${text(508, 38, bits == null ? "Pump unknown" : running ? "Circulation on" : "Circulation off", 22, running ? mint : "#b3c4d2", 500)}
+<circle cx="502" cy="31" r="6" fill="${modeColor}"/>
+${text(519, 39, esc(mode), 24, modeColor, 600)}
 ${pipe(157, -1, out, "OUT", outlet)}
 ${pipe(199, 1, inc, "IN", inlet)}
 <ellipse cx="198" cy="289" rx="177" ry="12" fill="#070e17" opacity=".65"/>
@@ -174,9 +182,9 @@ button.row b{color:var(--primary-color)}button.row:hover{background:var(--second
 .tip{color:var(--secondary-text-color);margin:8px 0 0;font-size:13px;overflow-wrap:anywhere}
 .machine{background:#101c2c;color:#ecf5ff;display:block;width:100%;text-align:left}
 .banner{display:flex;justify-content:space-between;padding:12px 4%;align-items:center;border-bottom:1px solid #ffffff20;background:#142639}
-.banner strong{font-size:17px;font-weight:550}.banner span{overflow-wrap:anywhere;text-align:right;max-width:65%;font-size:13px;color:#b6cadd}
+.banner strong{font-size:16px;font-weight:550;overflow-wrap:anywhere}.banner span{margin-left:10px;font-size:18px;color:#b6cadd}
 .dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:8px;background:#a4aab4}
-.on{background:#16c788}.alarm{background:#f45754}.ice{background:#66cfff}
+.on{background:#16c788}.alarm{background:#f45754}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .tile{border:1px solid var(--divider-color);border-radius:14px;text-align:left;background:var(--card-background-color);padding:10px 12px;min-height:56px}
 .tile b{display:block;font-size:16px;font-weight:500}.tile ha-icon{margin-right:5px;--mdc-icon-size:19px;color:var(--primary-color)}
@@ -502,7 +510,8 @@ class PhnixCard extends HTMLElement {
             " " +
             esc(energy.attributes.unit_of_measurement || "")
           : "--";
-      const machine = `<button class="machine" data-help><div class="banner"><strong><i class="dot ${mode === "Fault" ? "alarm" : mode === "Defrosting" ? "ice" : ["Off", "Standby"].includes(mode) ? "" : "on"}"></i>${esc(mode)}</strong><span>${esc([this.meta.brand === "Unspecified" ? "" : this.meta.brand, this.meta.model].filter(Boolean).join(" "))} · ⓘ</span></div>${diagram(read, power.source === "estimate", src, this.config.animate, this.meta.badge)}</button>`;
+      const nameplate = [this.meta.brand === "Unspecified" ? "" : this.meta.brand, this.meta.model].filter(Boolean).join(" ");
+      const machine = `<button class="machine" data-help><div class="banner"><strong>${esc(nameplate || "WarmLink 644")}</strong><span aria-hidden="true">ⓘ</span></div>${diagram(read, power.source === "estimate", src, this.config.animate, this.meta.badge, mode)}</button>`;
       main.innerHTML = `<div class="top"><div>${machine}${alerts}</div><div class="stack"><div class="two"><button class="tile" data-info="dhw_temperature">Hot water<b>${this.display("dhw_temperature")}</b></button><button class="tile" data-energy>${energyLabel}<b>${shown}</b></button></div>${controls}<div class="two">${switches}</div></div></div>`;
     } else if (this.tab === 1) {
       main.innerHTML = `<div class="grid">${panel(
