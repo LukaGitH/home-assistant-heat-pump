@@ -15,16 +15,15 @@ Look for the model number on your heat pump's nameplate. **644** is a product co
 | Brand and series | Nameplate model | Evidence |
 | --- | --- | --- |
 | [Cooper & Hunter EcoPower](https://www.cooperandhunter.com/rks/catalog/ecopower-heat-pump/) (C&H) | **CH-HP15UIMPZM** | **Field-tested** with live Modbus readings |
-| C&H EcoPower | CH-HP09UIMPZK | Unverified |
-| C&H EcoPower | CH-HP15UIMPZK | Unverified |
-| C&H EcoPower | CH-HP22UIMPZM | Unverified |
-| C&H EcoPower | CH-HP28UIMPZM | Unverified |
-| C&H EcoPower | CH-HP44UIMZM | Unverified |
-| C&H EcoPower | CH-HP75UIMZM | Unverified |
-| C&H EcoPower | CH-HP110UIMZM | Unverified |
+| C&H EcoPower | CH-HP09UIMPZK, CH-HP22UIMPZM | Listed with CH-HP15UIMPZM in the [C&H Modbus manual](https://cooperandhunter.ua/split/files/docs/support_20250424153717540.pdf#page=62). Several readings match the integration. No field tests on these two models. |
 | [KAISAI KHX](https://kaisai.com/ua/files/page_files/445/kaisair290en-2.pdf#page=11) | **KHX-09PY1**, **KHX-14PY3**, **KHX-16PY3** | The KHX manual supplied the reference register map. Field testing on these models is still needed. |
 
-Check the final letter on the nameplate. The field-tested CH-HP15UIMPZ**M** and the unverified CH-HP15UIMPZ**K** are different models.
+The [C&H register table](https://cooperandhunter.ua/split/files/docs/support_20250424153717540.pdf#page=65) documents water inlet (2045), water outlet (2046), outdoor temperature (2048), compressor frequency (2072) and fan speed (2074). These matches do not establish that every control works across models.
+
+### Other Cooper & Hunter nameplates with unknown compatibility
+
+- **CH-HP15UIMPZK** ends in K. The manual cover lists the tested **CH-HP15UIMPZM**, which ends in M.
+- **CH-HP28UIMPZM, CH-HP44UIMZM, CH-HP75UIMZM and CH-HP110UIMZM** appear in the [EcoPower catalogue](https://www.cooperandhunter.com/rks/catalog/ecopower-heat-pump/). We have no verified matching register map for these models. Avoid using the integration's controls until the specific controller's write addresses and limits have been confirmed.
 
 ### How to check an unverified model or another brand
 
