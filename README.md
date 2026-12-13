@@ -1,14 +1,36 @@
-# WarmLink 644 Heat Pump for Home Assistant
+# Home Assistant for Cooper & Hunter EcoPower and KAISAI KHX heat pumps
 
-Local Modbus TCP monitoring and controls for heat pumps using the WarmLink product 644 register layout.
+**WarmLink 644 Heat Pump** is a HACS integration for local monitoring and control over Modbus TCP. See live temperatures, fan speed and compressor frequency, adjust setpoints and switch silent mode from a Home Assistant dashboard.
+
+[Check your model](#which-heat-pumps-are-compatible) · [Install with HACS](#install-a-published-version-with-hacs) · [Ask about or report another model](https://github.com/LukaGitH/phnix-khx/issues/new?template=compatibility.md)
 
 ## Which heat pumps are compatible?
 
-- **Cooper & Hunter EcoPower CH-HP15UIMPZM** is the field-tested installation. [Product specifications](https://www.cooperandhunter.com/gb/product/ch-hp15uimpzm-en)
-- **KAISAI KHX-09PY1, KHX-14PY3 and KHX-16PY3** are the reference models from the technical manual. The KHX manual and live checks on the Cooper & Hunter unit formed the basis for the register map.
-- **Other compatible units** can use a custom retail brand, nameplate model and fan layout. Choose **Other compatible brand or model** in setup or Configure. Automatic fan detection also works without entering a brand.
+Look for the model number on your heat pump's nameplate. **644** is a product code used inside the WarmLink app. You can check compatibility without finding that number on your unit.
 
-The [PHNIX GreenTherm catalog](https://www.phnix-e.com/upfiles/202404/28/1714295922_30b.pdf#page=16) lists units with similar ratings. A shared app or similar specifications do not establish an OEM relationship or identical firmware. Verify the register layout, scaling and write limits for your controller before connecting. Model selection changes the device label and fan display only.
+| Brand and series | Nameplate model | Evidence |
+| --- | --- | --- |
+| [Cooper & Hunter EcoPower](https://www.cooperandhunter.com/gb/product/ch-hp15uimpzm-en) (C&H) | **CH-HP15UIMPZM** | Field-tested with live Modbus readings |
+| [KAISAI KHX](https://kaisai.com/ua/files/page_files/445/kaisair290en-2.pdf#page=11) | **KHX-09PY1**, **KHX-14PY3**, **KHX-16PY3** | The KHX manual supplied the reference register map. Field testing on these models is still needed. |
+
+### My heat pump has a different brand
+
+If you use **WarmLink** or are looking for **PHNIX GreenTherm** support, check your controller's Modbus manual. Several product families use WarmLink. The [GreenTherm catalogue](https://www.phnix-e.com/upfiles/202404/28/1714295922_30b.pdf#page=16) lists similar units, but compatibility is unverified.
+
+You need a Modbus TCP connection through a gateway or an existing Home Assistant Modbus hub. A WarmLink account alone won't connect the integration.
+
+Compare these holding registers with your manual. The integration uses zero-based addresses and reads signed temperatures in tenths of a degree Celsius.
+
+| Reading | Address | Example raw value | Display |
+| --- | ---: | ---: | ---: |
+| Water inlet | 2045 | 318 | 31.8 °C |
+| Water outlet | 2046 | 352 | 35.2 °C |
+| Outdoor air | 2048 | -25 | -2.5 °C |
+| Coil | 2049 | -48 | -4.8 °C |
+
+If these match, compare the [register map](custom_components/phnix_khx/const.py) with your manual and check live readings against the controller display. Verify each control's address, scaling and allowed values before using it. A successful connection only confirms that the controller answered a read request.
+
+For a matching unit, choose **Other compatible brand or model** during setup or under **Configure**. Enter the retail brand and model, then choose automatic fan detection or a single or dual fan layout. These options change the display only. All profiles use the same register map.
 
 Existing installations retain the repository name, integration domain `phnix_khx`, card type and entity IDs. No reinstall is required.
 
