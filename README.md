@@ -15,8 +15,11 @@ Look for the model number on your heat pump's nameplate. **644** is a product co
 | Brand and series | Nameplate model | Evidence |
 | --- | --- | --- |
 | [Cooper & Hunter EcoPower](https://www.cooperandhunter.com/rks/catalog/ecopower-heat-pump/) (C&H) | **CH-HP15UIMPZM** | **Field-tested** with live Modbus readings |
-| C&H EcoPower | CH-HP09UIMPZK, CH-HP22UIMPZM | Listed with CH-HP15UIMPZM in the [C&H Modbus manual](https://cooperandhunter.ua/split/files/docs/support_20250424153717540.pdf#page=62). Several readings match the integration. No field tests on these two models. |
-| [KAISAI KHX](https://kaisai.com/ua/files/page_files/445/kaisair290en-2.pdf#page=11) | **KHX-09PY1**, **KHX-14PY3**, **KHX-16PY3** | The KHX manual supplied the reference register map. Field testing on these models is still needed. |
+| C&H EcoPower | **CH-HP09UIMPZK** | [Matching documented readings](https://cooperandhunter.ua/split/files/docs/support_20250424153717540.pdf#page=65). Field test pending. |
+| C&H EcoPower | **CH-HP22UIMPZM** | [Matching documented readings](https://cooperandhunter.ua/split/files/docs/support_20250424153717540.pdf#page=65). Field test pending. |
+| KAISAI KHX | **KHX-09PY1** | [Reference model](https://kaisai.com/ua/files/page_files/445/kaisair290en-2.pdf#page=11). Field test pending. |
+| KAISAI KHX | **KHX-14PY3** | [Reference model](https://kaisai.com/ua/files/page_files/445/kaisair290en-2.pdf#page=11). Field test pending. |
+| KAISAI KHX | **KHX-16PY3** | [Reference model](https://kaisai.com/ua/files/page_files/445/kaisair290en-2.pdf#page=11). Field test pending. |
 
 The [C&H register table](https://cooperandhunter.ua/split/files/docs/support_20250424153717540.pdf#page=65) documents water inlet (2045), water outlet (2046), outdoor temperature (2048), compressor frequency (2072) and fan speed (2074). These matches do not establish that every control works across models.
 
