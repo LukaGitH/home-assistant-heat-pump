@@ -4,7 +4,7 @@
 
 Tested on **Cooper & Hunter EcoPower** using the **KAISAI KHX** register map. If your heat pump is sold under a different brand, use the guide below to compare your controller's Modbus registers.
 
-[Check your model](#which-heat-pumps-are-compatible) · [Install with HACS](#install-a-published-version-with-hacs) · [Ask about or report another model](https://github.com/LukaGitH/phnix-khx/issues/new?template=compatibility.md)
+[Check your model](#which-heat-pumps-are-compatible) · [Install with HACS](#install-a-published-version-with-hacs) · [Ask about or report another model](https://github.com/LukaGitH/home-assistant-heat-pump/issues/new?template=compatibility.md)
 
 ![WarmLink dashboard showing a Cooper & Hunter CH-HP15UIMPZM in heating mode, water temperatures, fan speed, power, COP and controls](docs/dashboard.png)
 
@@ -14,10 +14,19 @@ Look for the model number on your heat pump's nameplate. **644** is a product co
 
 | Brand and series | Nameplate model | Evidence |
 | --- | --- | --- |
-| [Cooper & Hunter EcoPower](https://www.cooperandhunter.com/gb/product/ch-hp15uimpzm-en) (C&H) | **CH-HP15UIMPZM** | Field-tested with live Modbus readings |
+| [Cooper & Hunter EcoPower](https://www.cooperandhunter.com/rks/catalog/ecopower-heat-pump/) (C&H) | **CH-HP15UIMPZM** | **Field-tested** with live Modbus readings |
+| C&H EcoPower | CH-HP09UIMPZK | Unverified |
+| C&H EcoPower | CH-HP15UIMPZK | Unverified |
+| C&H EcoPower | CH-HP22UIMPZM | Unverified |
+| C&H EcoPower | CH-HP28UIMPZM | Unverified |
+| C&H EcoPower | CH-HP44UIMZM | Unverified |
+| C&H EcoPower | CH-HP75UIMZM | Unverified |
+| C&H EcoPower | CH-HP110UIMZM | Unverified |
 | [KAISAI KHX](https://kaisai.com/ua/files/page_files/445/kaisair290en-2.pdf#page=11) | **KHX-09PY1**, **KHX-14PY3**, **KHX-16PY3** | The KHX manual supplied the reference register map. Field testing on these models is still needed. |
 
-### My heat pump has a different brand
+Check the final letter on the nameplate. The field-tested CH-HP15UIMPZ**M** and the unverified CH-HP15UIMPZ**K** are different models.
+
+### How to check an unverified model or another brand
 
 If you use **WarmLink** or are looking for **PHNIX GreenTherm** support, check your controller's Modbus manual. Several product families use WarmLink. The [GreenTherm catalogue](https://www.phnix-e.com/upfiles/202404/28/1714295922_30b.pdf#page=16) lists similar units, but compatibility is unverified.
 
@@ -36,7 +45,7 @@ If these match, compare the [register map](custom_components/phnix_khx/const.py)
 
 For a matching unit, choose **Other compatible brand or model** during setup or under **Configure**. Enter the retail brand and model, then choose automatic fan detection or a single or dual fan layout. These options change the display only. All profiles use the same register map.
 
-Existing installations retain the repository name, integration domain `phnix_khx`, card type and entity IDs. No reinstall is required.
+The GitHub repository was renamed from `phnix-khx` to `home-assistant-heat-pump`. Existing installations keep the integration domain `phnix_khx`, card type and entity IDs.
 
 ## Animated dashboard
 
@@ -100,7 +109,7 @@ This temporary mode uses HA's native Modbus hub. Tested with HA Core 2026.2.3 an
 ## Install a published version with HACS
 
 1. In HACS, open **Integrations** and choose **Custom repositories** from the menu.
-2. Add `https://github.com/LukaGitH/phnix-khx` with category **Integration**.
+2. Add `https://github.com/LukaGitH/home-assistant-heat-pump` with category **Integration**.
 3. Install **WarmLink 644 Heat Pump**, then restart Home Assistant.
 
 ## Direct connection after retiring the old YAML
