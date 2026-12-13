@@ -10,7 +10,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import PhnixKHXDevice
-from .const import DOMAIN, SWITCHES
+from .const import SWITCHES
 from .modbus import ModbusError
 
 
@@ -44,12 +44,7 @@ class PhnixKHXSwitch(CoordinatorEntity, SwitchEntity):
         self._attr_name = spec["name"]
         self.entity_id = device.entity_id("switch", spec)
         self._attr_icon = "mdi:power"
-        self._attr_device_info = {
-            "identifiers": {(DOMAIN, device.host, device.port, device.slave)},
-            "name": device.name,
-            "manufacturer": "Phnix",
-            "model": "KHX R290 (WarmLink 644)",
-        }
+        self._attr_device_info = device.device_info
 
     @property
     def is_on(self) -> bool | None:

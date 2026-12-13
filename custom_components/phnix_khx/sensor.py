@@ -9,7 +9,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import PhnixKHXDevice
-from .const import DOMAIN, SENSORS
+from .const import SENSORS
 from .power import ElectricalInput
 
 _DEVICE_CLASS = {
@@ -54,12 +54,7 @@ class PhnixKHXSensor(CoordinatorEntity, SensorEntity):
         self._attr_suggested_display_precision = spec["precision"]
         if spec["device_class"]:
             self._attr_device_class = _DEVICE_CLASS.get(spec["device_class"])
-        self._attr_device_info = {
-            "identifiers": {(DOMAIN, device.host, device.port, device.slave)},
-            "name": device.name,
-            "manufacturer": "Phnix",
-            "model": "KHX R290 (WarmLink 644)",
-        }
+        self._attr_device_info = device.device_info
 
     @property
     def native_value(self) -> float | None:
@@ -98,9 +93,7 @@ class Metric(CoordinatorEntity, SensorEntity):
         self._attr_name, unit = METRICS[key]
         self.entity_id = device.entity_id("sensor", {"key": "khx_" + key})
         self._attr_unique_id = f"{device.host}_khx_{key}"
-        self._attr_device_info = {
-            "identifiers": {(DOMAIN, device.host, device.port, device.slave)}
-        }
+        self._attr_device_info = device.device_info
         self._attr_native_unit_of_measurement = (
             currency if key == "cost_today" else unit
         )
@@ -124,7 +117,9 @@ class Metric(CoordinatorEntity, SensorEntity):
         if self.key == "operating_state":
             return {
                 **self.device.card_meta,
-                "model": monitor.options.get("model", "Auto"),
+                "model": self.device.profile.model,
+                "brand": self.device.profile.brand,
+                "badge": self.device.profile.badge,
                 "plate_heater": monitor.options.get("plate_heater", "Unspecified"),
                 "aux_watts": monitor.options.get("aux_watts", 0),
                 "prefix": self.device.entity_id("sensor", {"key": "x"})[7:-1],

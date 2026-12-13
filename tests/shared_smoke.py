@@ -93,9 +93,10 @@ modbus:
 
         import aiohttp
 
-        async with aiohttp.ClientSession() as session, session.get(
-            "http://127.0.0.1:18147/phnix_khx/heat-pump.js"
-        ) as response:
+        async with (
+            aiohttp.ClientSession() as session,
+            session.get("http://127.0.0.1:18147/phnix_khx/heat-pump.js") as response,
+        ):
             assert response.status == 200, response.status
             assert "phnix-khx-card" in await response.text()
         mode = hass.states.get("sensor.phnix_khx_shared_khx_operating_state")
@@ -192,7 +193,18 @@ modbus:
         hass.states.async_remove(meter)
         await hass.async_block_till_done()
         assert hass.states.get(selected).state == "unavailable"
-        await change({})
+        await change({"model": "CH-HP15UIMPZM", "plate_heater": "Not installed"})
+        identity = hass.states.get(
+            "sensor.phnix_khx_shared_khx_operating_state"
+        ).attributes
+        assert identity["brand"] == "Cooper & Hunter"
+        assert identity["model"] == "CH-HP15UIMPZM"
+        assert hass.states.get("sensor.phnix_khx_shared_khx_fan_count").state == "1"
+        assert (
+            hass.states.get("binary_sensor.phnix_khx_shared_khx_output_12") is None
+            or hass.states.get("binary_sensor.phnix_khx_shared_khx_output_12").state
+            == "unavailable"
+        )
         assert float(hass.states.get(selected).state) == 2458.8
         assert connections == 1, connections
         print("PASSED single connection and writes")

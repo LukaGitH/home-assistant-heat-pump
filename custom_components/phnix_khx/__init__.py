@@ -37,6 +37,7 @@ from .const import (
 )
 from .controller import CONTACTS, FAULTS, OUTPUTS, PollPlan
 from .modbus import ModbusClient, ModbusError
+from .models import profile
 from .shared import SharedHubClient
 
 _LOGGER = logging.getLogger(__name__)
@@ -77,12 +78,22 @@ class PhnixKHXDevice:
         client: ModbusClient | SharedHubClient,
         coordinator: DataUpdateCoordinator[dict[int, int]],
     ) -> None:
+        self.profile = profile({})
         self.name = name
         self.host = host
         self.port = port
         self.slave = slave
         self.client = client
         self.coordinator = coordinator
+
+    @property
+    def device_info(self):
+        return {
+            "identifiers": {(DOMAIN, self.host, self.port, self.slave)},
+            "name": self.name,
+            "manufacturer": self.profile.brand,
+            "model": self.profile.model,
+        }
 
     def entity_id(self, domain: str, spec: dict) -> str:
         """Keep shared controls separate from the existing YAML entities."""
@@ -136,7 +147,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
                 )
             ]
         )
-        add_extra_js_url(hass, url + "?v=1.4.0")
+        add_extra_js_url(hass, url + "?v=1.4.1")
     for device_config in config.get(DOMAIN, []):
         hass.async_create_task(
             hass.config_entries.flow.async_init(
@@ -210,6 +221,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         client=client,
         coordinator=coordinator,
     )
+    device.profile = profile(entry.options)
     device.io_lock = io_lock
     device.card_meta = {}
     device.monitor = monitor
@@ -217,7 +229,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     device.plan = plan
     entry.runtime_data = device
     _LOGGER.info(
-        "Phnix KHX %s (%s) ready: %d/%d registers readable",
+        "WarmLink 644 %s (%s) ready: %d/%d registers readable",
         device.name,
         device.host,
         len(coordinator.data),

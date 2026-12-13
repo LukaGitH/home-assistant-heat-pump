@@ -100,6 +100,24 @@ class TestMonitor(unittest.IsolatedAsyncioTestCase):
         m.options["model"] = "KHX-14PY3"
         self.assertEqual(tick(86400 * 32 + 30, {})["fan_count"], 1)
 
+    def test_brand_profiles(self):
+        from custom_components.phnix_khx.models import profile
+
+        ch = profile({"model": "CH-HP15UIMPZM"})
+        self.assertEqual((ch.brand, ch.fans), ("Cooper & Hunter", 1))
+        self.assertEqual(profile({"model": "KHX-14PY3"}).brand, "KAISAI")
+        self.assertEqual(profile({"model": "KHX-16PY3"}).fans, 2)
+        self.assertIsNone(profile({}).fans)
+        other = profile(
+            {
+                "model": "Other",
+                "brand_name": "Example",
+                "model_name": "AB",
+                "fan_layout": "Dual",
+            }
+        )
+        self.assertEqual((other.brand, other.model, other.fans), ("Example", "AB", 2))
+
     async def test_polling(self):
         plan = PollPlan(SENSORS, NUMBERS, SWITCHES, SELECTS)
         client = AsyncMock()

@@ -1,9 +1,9 @@
 {
-  "title": "Phnix KHX Heat Pump",
+  "title": "WarmLink 644 Heat Pump",
   "config": {
     "step": {
       "direct": {
-        "title": "Connect to Phnix KHX",
+        "title": "Connect to WarmLink 644",
         "description": "Enter the Modbus TCP gateway settings for your heat pump.",
         "data": {
           "name": "Name",
@@ -19,12 +19,15 @@
           "tariff": "Electricity price per kWh",
           "heat_sensor": "Heat meter output (W or kW)",
           "flow_sensor": "Water flow sensor",
-          "cop_sensor": "Existing COP sensor"
+          "cop_sensor": "Existing COP sensor",
+          "brand_name": "Other · brand",
+          "model_name": "Other · model number",
+          "fan_layout": "Other · fan layout"
         },
         "data_description": {
           "power_sensor": "Select a dedicated active power sensor in W or kW. Leave empty to estimate from heat pump voltage and current.",
           "power_factor": "Applies only to the estimate. Use 1 for an uncorrected estimate or a measured ratio from 0.01 to 1.",
-          "model": "Auto remembers a second fan after two consecutive positive RPM samples.",
+          "model": "Select the retail model or choose Other to use the next three fields. Auto remembers a second fan after two positive RPM samples. Only use with a verified 644 register layout.",
           "aux_watts": "Only used with an existing COP sensor. Leave at zero for whole-system COP.",
           "tariff": "Use your Home Assistant currency. Zero disables cost estimates.",
           "heat_sensor": "Choose only one thermal source. With no source, heating power and COP stay unknown.",
@@ -55,12 +58,15 @@
           "tariff": "Electricity price per kWh",
           "heat_sensor": "Heat meter output (W or kW)",
           "flow_sensor": "Water flow sensor",
-          "cop_sensor": "Existing COP sensor"
+          "cop_sensor": "Existing COP sensor",
+          "brand_name": "Other · brand",
+          "model_name": "Other · model number",
+          "fan_layout": "Other · fan layout"
         },
         "data_description": {
           "power_sensor": "Select a dedicated active power sensor in W or kW. Leave empty to estimate from heat pump voltage and current.",
           "power_factor": "Applies only to the estimate. Use 1 for an uncorrected estimate or a measured ratio from 0.01 to 1.",
-          "model": "Auto remembers a second fan after two consecutive positive RPM samples.",
+          "model": "Select the retail model or choose Other to use the next three fields. Auto remembers a second fan after two positive RPM samples. Only use with a verified 644 register layout.",
           "aux_watts": "Only used with an existing COP sensor. Leave at zero for whole-system COP.",
           "tariff": "Use your Home Assistant currency. Zero disables cost estimates.",
           "heat_sensor": "Choose only one thermal source. With no source, heating power and COP stay unknown.",
@@ -106,12 +112,15 @@
           "tariff": "Electricity price per kWh",
           "heat_sensor": "Heat meter output (W or kW)",
           "flow_sensor": "Water flow sensor",
-          "cop_sensor": "Existing COP sensor"
+          "cop_sensor": "Existing COP sensor",
+          "brand_name": "Other · brand",
+          "model_name": "Other · model number",
+          "fan_layout": "Other · fan layout"
         },
         "data_description": {
           "power_sensor": "Select a dedicated active power sensor in W or kW. Leave empty to estimate from heat pump voltage and current.",
           "power_factor": "Applies only to the estimate. Use 1 for an uncorrected estimate or a measured ratio from 0.01 to 1.",
-          "model": "Auto remembers a second fan after two consecutive positive RPM samples.",
+          "model": "Select the retail model or choose Other to use the next three fields. Auto remembers a second fan after two positive RPM samples. Only use with a verified 644 register layout.",
           "aux_watts": "Only used with an existing COP sensor. Leave at zero for whole-system COP.",
           "tariff": "Use your Home Assistant currency. Zero disables cost estimates.",
           "heat_sensor": "Choose only one thermal source. With no source, heating power and COP stay unknown.",

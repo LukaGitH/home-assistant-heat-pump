@@ -1,5 +1,5 @@
 // Self-contained Lovelace card. No network requests or external dependencies.
-function diagram(read, estimated, thermal, animate) {
+function diagram(read, estimated, thermal, animate, badge) {
   const outside = read("ambient_temperature"),
     coil = read("coil_temperature");
   const watts = read("electrical_input"),
@@ -104,7 +104,7 @@ ${repeat(15, (i) => `<path d="M344 ${107 + i * 9}l22 -13" stroke="#101921" strok
 <rect x="36" y="78" width="302" height="202" rx="6" fill="url(#case)" stroke="#94a1ac" stroke-width="1.5"/>
 <path d="M239 80V278" stroke="#283541" stroke-width="2"/>
 <path d="M241 80V278" stroke="#aab5bf" opacity=".3"/>
-${text(255, 113, "KHX", 20, "#e1eaf2", 800, 'letter-spacing="2"')}
+${text(255, 113, esc(badge || "R290"), 18, "#e1eaf2", 800, 'letter-spacing="2"')}
 <rect x="256" y="231" width="62" height="21" rx="3" fill="#1e2b37"/>
 ${repeat(3, (i) => `<rect x="${266 + i * 14}" y="239" width="9" height="4" rx="2" fill="${hz > 0 ? mint : "#738394"}"/>`)}
 ${[46, 247, 327].map((x) => [88, 269].map((y) => `<circle cx="${x}" cy="${y}" r="2" fill="#263441"/>`).join("")).join("")}
@@ -157,7 +157,7 @@ button.row b{color:var(--primary-color)}button.row:hover{background:var(--second
 .tip{color:var(--secondary-text-color);margin:8px 0 0;font-size:13px;overflow-wrap:anywhere}
 .machine{background:#101c2c;color:#ecf5ff;display:block;width:100%;text-align:left}
 .banner{display:flex;justify-content:space-between;padding:12px 4%;align-items:center;border-bottom:1px solid #ffffff20;background:#142639}
-.banner strong{font-size:17px;font-weight:550}.banner span{font-size:13px;color:#b6cadd}
+.banner strong{font-size:17px;font-weight:550}.banner span{overflow-wrap:anywhere;text-align:right;max-width:65%;font-size:13px;color:#b6cadd}
 .dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:8px;background:#a4aab4}
 .on{background:#16c788}.alarm{background:#f45754}.ice{background:#66cfff}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -248,7 +248,7 @@ class PhnixCard extends HTMLElement {
       this.shadowRoot.querySelector("#charts").replaceChildren();
       this.chartKey = null;
       main.innerHTML = panel(
-        "KHX heat pump",
+        "WarmLink 644 heat pump",
         note(
           "Waiting for the operating state. Check the integration and the card entity.",
         ),
@@ -329,7 +329,7 @@ class PhnixCard extends HTMLElement {
     ];
     if (read("electrical_input") == null)
       this.help.push(
-        "Electric input unavailable. Check your selected meter or the KHX voltage and current readings.",
+        "Electric input unavailable. Check your selected meter or the pump voltage and current readings.",
       );
     if (read("khx_cop") == null && src !== "unconfigured")
       this.help.push(
@@ -346,14 +346,14 @@ class PhnixCard extends HTMLElement {
             " " +
             esc(energy.attributes.unit_of_measurement || "")
           : "--";
-      const machine = `<button class="machine" data-help><div class="banner"><strong><i class="dot ${mode === "Fault" ? "alarm" : mode === "Defrosting" ? "ice" : ["Off", "Standby"].includes(mode) ? "" : "on"}"></i>${esc(mode)}</strong><span>${this.meta.model === "Auto" ? "KHX R290" : esc(this.meta.model)} · ⓘ</span></div>${diagram(read, power.source === "estimate", src, this.config.animate)}</button>`;
+      const machine = `<button class="machine" data-help><div class="banner"><strong><i class="dot ${mode === "Fault" ? "alarm" : mode === "Defrosting" ? "ice" : ["Off", "Standby"].includes(mode) ? "" : "on"}"></i>${esc(mode)}</strong><span>${esc([this.meta.brand === "Unspecified" ? "" : this.meta.brand, this.meta.model].filter(Boolean).join(" "))} · ⓘ</span></div>${diagram(read, power.source === "estimate", src, this.config.animate, this.meta.badge)}</button>`;
       main.innerHTML = `<div class="top"><div>${machine}${alerts}</div><div class="stack"><div class="two"><button class="tile" data-info="dhw_temperature">Hot water<b>${this.display("dhw_temperature")}</b></button><button class="tile" data-energy>Electricity today<b>${shown}</b></button></div>${controls}<div class="two">${switches}</div></div></div>`;
     } else if (this.tab === 1) {
       main.innerHTML = `<div class="grid">${panel(
         "Power and efficiency",
         this.rows([
           ["electrical_input", "Electrical input"],
-          ["estimated_electrical_input", "KHX estimate"],
+          ["estimated_electrical_input", "Pump estimate"],
           ["khx_heating_power", "Thermal power"],
           ["khx_cop", "COP"],
           ["khx_thermal_source", "Thermal source"],
@@ -561,7 +561,7 @@ if (!customElements.get("phnix-khx-card")) {
   window.customCards = window.customCards || [];
   window.customCards.push({
     type: "phnix-khx-card",
-    name: "Phnix KHX",
+    name: "WarmLink 644 Heat Pump",
     description: "Heat pump controls, performance and diagnostics.",
   });
 }

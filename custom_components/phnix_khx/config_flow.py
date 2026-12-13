@@ -27,18 +27,43 @@ from .const import (
     DOMAIN,
 )
 from .modbus import ModbusClient, ModbusError
+from .models import MODEL_LABELS
 from .performance import FLOW_UNITS
 from .power import FACTOR, METER
 from .shared import SharedHubClient
 
 THERMAL = ("heat_sensor", "flow_sensor", "cop_sensor")
-EXTRA = (*THERMAL, "model", "plate_heater", "aux_watts", "tariff")
+EXTRA = (
+    *THERMAL,
+    "model",
+    "brand_name",
+    "model_name",
+    "fan_layout",
+    "plate_heater",
+    "aux_watts",
+    "tariff",
+)
 
 
 def _power_fields(current):
     fields = {
         vol.Required("model", default=current.get("model", "Auto")): vol.In(
-            ["Auto", "KHX-09PY1", "KHX-14PY3", "KHX-16PY3"]
+            MODEL_LABELS
+        ),
+        vol.Optional(
+            "brand_name",
+            description={"suggested_value": current["brand_name"]}
+            if current.get("brand_name")
+            else {},
+        ): vol.All(cv.string, vol.Length(max=60)),
+        vol.Optional(
+            "model_name",
+            description={"suggested_value": current["model_name"]}
+            if current.get("model_name")
+            else {},
+        ): vol.All(cv.string, vol.Length(max=60)),
+        vol.Required("fan_layout", default=current.get("fan_layout", "Auto")): vol.In(
+            ["Auto", "Single", "Dual"]
         ),
         vol.Required(
             "plate_heater", default=current.get("plate_heater", "Unspecified")

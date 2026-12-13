@@ -12,7 +12,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import PhnixKHXDevice
-from .const import DOMAIN, SELECTS
+from .const import SELECTS
 from .modbus import ModbusError
 
 _LOGGER = logging.getLogger(__name__)
@@ -51,12 +51,7 @@ class PhnixKHXSelect(CoordinatorEntity, SelectEntity):
         self.entity_id = device.entity_id("select", spec)
         self._attr_options = self._options
         self._attr_icon = "mdi:form-list-box"
-        self._attr_device_info = {
-            "identifiers": {(DOMAIN, device.host, device.port, device.slave)},
-            "name": device.name,
-            "manufacturer": "Phnix",
-            "model": "KHX R290 (WarmLink 644)",
-        }
+        self._attr_device_info = device.device_info
 
     @property
     def current_option(self) -> str | None:

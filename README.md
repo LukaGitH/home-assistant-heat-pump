@@ -1,10 +1,20 @@
-# Phnix KHX Heat Pump for Home Assistant
+# WarmLink 644 Heat Pump for Home Assistant
 
-A local Modbus TCP integration for Phnix KHX heat pumps. It provides sensor, number, switch, and select entities.
+Local Modbus TCP monitoring and controls for heat pumps using the WarmLink product 644 register layout.
+
+## Which heat pumps are compatible?
+
+- **Cooper & Hunter EcoPower CH-HP15UIMPZM** is the field-tested installation. [Product specifications](https://www.cooperandhunter.com/gb/product/ch-hp15uimpzm-en)
+- **KAISAI KHX-09PY1, KHX-14PY3 and KHX-16PY3** are the reference models from the technical manual. The KHX manual and live checks on the Cooper & Hunter unit formed the basis for the register map.
+- **Other compatible units** can use a custom retail brand, nameplate model and fan layout. Choose **Other compatible brand or model** in setup or Configure. Automatic fan detection also works without entering a brand.
+
+The [PHNIX GreenTherm catalog](https://www.phnix-e.com/upfiles/202404/28/1714295922_30b.pdf#page=16) lists units with similar ratings. A shared app or similar specifications do not establish an OEM relationship or identical firmware. Verify the register layout, scaling and write limits for your controller before connecting. Model selection changes the device label and fan display only.
+
+Existing installations retain the repository name, integration domain `phnix_khx`, card type and entity IDs. No reinstall is required.
 
 ## Animated dashboard
 
-Version 1.4 includes the **Phnix KHX** Lovelace card. Restart Home Assistant after upgrading, reload the browser or reopen the mobile app, and use **Edit dashboard → Add card → Phnix KHX**. Use a full-width section for the desktop layout. No other custom card is required. The card does not modify existing dashboards.
+Version 1.4 includes the **WarmLink 644 Heat Pump** Lovelace card. Restart Home Assistant after upgrading, reload the browser or reopen the mobile app, and use **Edit dashboard → Add card → WarmLink 644 Heat Pump**. Use a full-width section for the desktop layout. No other custom card is required. The card does not modify existing dashboards.
 
 For manual setup, add a Manual card. Choose the operating state sensor from your integration, particularly if you have multiple pumps. Shared mode normally uses the following configuration.
 
@@ -43,17 +53,17 @@ New entries default to a 10-second delay between live polling batches. Existing 
 
 ## Electrical input
 
-Choose a dedicated active power sensor in W or kW during setup or open **Settings → Devices & services → Phnix KHX Heat Pump → Configure**. Select the heat pump circuit only. Clear the selection to use the KHX estimate. A selected meter that stops reporting makes the input unavailable until it recovers.
+Choose a dedicated active power sensor in W or kW during setup or open **Settings → Devices & services → WarmLink 644 Heat Pump → Configure**. Select the heat pump circuit only. Clear the selection to use the pump estimate. A selected meter that stops reporting makes the input unavailable until it recovers.
 
 - **Electrical input** follows the selected meter in watts or uses the estimate when the field is empty. The `source` attribute identifies the source.
 - **Estimated electrical input** always shows the estimate for comparison. No extra Modbus reads are needed.
 
-The KHX reports AC voltage and current. For 180–265 V the estimate uses V × A. For 320–480 V it assumes balanced three-phase line-to-line voltage and uses √3 × V × A. Other voltages give an unknown reading. Both formulas multiply by the configured power factor. The default 1.0 assumes unity power factor, so the numerical estimate equals apparent power in VA. The pump does not report a measured power factor. An approximate multiplier can be inferred from simultaneous meter readings during steady operation, but it can vary with load. Standby and auxiliary consumption can be missed. Use the meter for energy accounting.
+The controller reports AC voltage and current. For 180–265 V the estimate uses V × A. For 320–480 V it assumes balanced three-phase line-to-line voltage and uses √3 × V × A. Other voltages give an unknown reading. Both formulas multiply by the configured power factor. The default 1.0 assumes unity power factor, so the numerical estimate equals apparent power in VA. The pump does not report a measured power factor. An approximate multiplier can be inferred from simultaneous meter readings during steady operation, but it can vary with load. Standby and auxiliary consumption can be missed. Use the meter for energy accounting.
 
 ## Alternative dashboard with standard cards and existing Modbus YAML
 
-1. Back up your HA configuration. For a manual installation, copy the folder `custom_components/phnix_khx` into your HA configuration's `custom_components` directory. Keep your native Modbus YAML enabled. Restart HA. Do not run a direct Phnix connection to the same gateway.
-2. Open **Settings → Devices & services → Add integration → Phnix KHX Heat Pump → Share an existing Home Assistant Modbus hub**. Enter the hub name from the YAML (default `waveshare1`), slave address (default `1`) and polling interval (default 10 seconds).
+1. Back up your HA configuration. For a manual installation, copy the folder `custom_components/phnix_khx` into your HA configuration's `custom_components` directory. Keep your native Modbus YAML enabled. Restart HA. Do not run a direct connection to the same gateway.
+2. Open **Settings → Devices & services → Add integration → WarmLink 644 Heat Pump → Share an existing Home Assistant Modbus hub**. Enter the hub name from the YAML (default `waveshare1`), slave address (default `1`) and polling interval (default 10 seconds).
 3. Under **Settings → Dashboards**, create a new empty dashboard. Open that dashboard, edit it and use the three-dot menu to open the raw configuration editor. Paste the contents of [heat-pump.yaml](dashboards/heat-pump.yaml) and save. Use a new dashboard to avoid replacing an existing one.
 4. Compare the readings with the original dashboard before changing settings. Both control paths write to the same equipment. The hub queues requests, but an automation can still overwrite a setting. The new controls read back each change. If confirmation fails, check the actual value before retrying.
 
@@ -65,11 +75,11 @@ This temporary mode uses HA's native Modbus hub. Tested with HA Core 2026.2.3 an
 
 1. In HACS, open **Integrations** and choose **Custom repositories** from the menu.
 2. Add `https://github.com/LukaGitH/phnix-khx` with category **Integration**.
-3. Install **Phnix KHX Heat Pump**, then restart Home Assistant.
+3. Install **WarmLink 644 Heat Pump**, then restart Home Assistant.
 
 ## Direct connection after retiring the old YAML
 
-After restarting, open **Settings → Devices & services → Add integration**, select **Phnix KHX Heat Pump → Connect directly to a TCP gateway** and enter the connection details.
+After restarting, open **Settings → Devices & services → Add integration**, select **WarmLink 644 Heat Pump → Connect directly to a TCP gateway** and enter the connection details.
 
 - A name for this heat pump
 - The IP address or hostname of its Modbus TCP gateway

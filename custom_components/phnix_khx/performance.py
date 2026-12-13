@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 
 from .controller import FAULTS, faults, operating_state
+from .models import profile
 from .power import estimate, meter_watts
 
 FLOW_UNITS = {"m³/h": 1, "m3/h": 1, "l/min": 0.06, "l/h": 0.001, "l/s": 3.6}
@@ -81,10 +82,7 @@ class Monitor:
         self.second = self.second + 1 if 0 < rpm < 4000 else 0
         if self.second >= 2:
             state["dual"] = True
-        model = self.options.get("model", "Auto")
-        fans = (
-            2 if model == "KHX-16PY3" or (model == "Auto" and state.get("dual")) else 1
-        )
+        fans = profile(self.options).fans or (2 if state.get("dual") else 1)
         watts, heat, cop, source = performance(data, self.options, get)
         active = faults(data)
         if all(a in data for a in FAULTS):

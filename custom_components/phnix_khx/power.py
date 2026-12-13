@@ -14,7 +14,6 @@ from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import PhnixKHXDevice
-from .const import DOMAIN
 
 METER = "power_sensor"
 FACTOR = "power_factor"
@@ -67,10 +66,7 @@ class ElectricalInput(CoordinatorEntity, SensorEntity):
         self._attr_name = (
             "Estimated electrical input" if comparison else "Electrical input"
         )
-        self._attr_device_info = {
-            "identifiers": {(DOMAIN, device.host, device.port, device.slave)},
-            "name": device.name,
-        }
+        self._attr_device_info = device.device_info
         self._attr_extra_state_attributes = (
             {"source": "meter", METER: self._meter}
             if self._meter

@@ -12,7 +12,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import PhnixKHXDevice
-from .const import DOMAIN, NUMBERS
+from .const import NUMBERS
 from .modbus import ModbusError
 
 
@@ -56,12 +56,7 @@ class PhnixKHXNumber(CoordinatorEntity, NumberEntity):
         self._attr_icon = "mdi:thermometer-cog"
         if spec["unit"] == "°C":
             self._attr_device_class = NumberDeviceClass.TEMPERATURE
-        self._attr_device_info = {
-            "identifiers": {(DOMAIN, device.host, device.port, device.slave)},
-            "name": device.name,
-            "manufacturer": "Phnix",
-            "model": "KHX R290 (WarmLink 644)",
-        }
+        self._attr_device_info = device.device_info
 
     @property
     def native_value(self) -> float | None:

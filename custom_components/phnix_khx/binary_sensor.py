@@ -6,7 +6,6 @@ from homeassistant.components.binary_sensor import (
 )
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN
 from .controller import CONTACTS, OUTPUTS
 
 
@@ -38,9 +37,7 @@ class Signal(CoordinatorEntity, BinarySensorEntity):
         self.entity_id = device.entity_id("binary_sensor", {"key": key})
         self._attr_unique_id = f"{device.host}_{key}"
         self._attr_name = name + (" contact" if contact else " command")
-        self._attr_device_info = {
-            "identifiers": {(DOMAIN, device.host, device.port, device.slave)}
-        }
+        self._attr_device_info = device.device_info
         if contact:
             self._attr_device_class = BinarySensorDeviceClass.OPENING
         elif bit == 10:
