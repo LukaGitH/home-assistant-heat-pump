@@ -9,7 +9,7 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/LukaGitH/home-assistant-heat-pump/issues",
   "requirements": [],
-  "version": "1.5.1",
+  "version": "1.5.2",
   "after_dependencies": [
     "modbus",
     "frontend"

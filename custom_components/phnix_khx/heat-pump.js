@@ -200,7 +200,7 @@ class CurvePreview {
     this.el.className = "panel curve";
     this.el.innerHTML = `<h2>Weather compensation</h2>
       <div class="plot"></div>
-      <div class="legend"><span>Preview</span><span>Controller · limited target</span></div>
+      <div class="legend"><span>Heating curve</span><span>Controller target</span></div>
       <p class="result"></p>
       <label>Slope <output></output><input type="range" min="0" max="3.5" step="0.1" value="0.6"></label>
       <label>Offset at 0 °C <output></output><input type="range" min="0" max="85" step="1" value="45"></label>
@@ -236,32 +236,31 @@ class CurvePreview {
       ? "Unverified readings · 1234 → "+this.base.slope.toFixed(1)+" · 1235 → "+this.base.offset+" °C. "
       : "Starting values are examples. ")+"Sliders change this graph only. Set the curve on the controller.";
     const {air,limit,actual} = this;
-    const raw = x => offset-slope*x;
+    // The controller extends its end points horizontally beyond -30 and +20 °C.
+    const raw = x => offset-slope*Math.max(-30,Math.min(20,x));
     const target = x => Math.min(limit ?? Infinity, raw(x));
-    const left = Math.min(-20,Math.floor((air ?? 0)/5)*5);
-    const right = Math.max(20,Math.ceil((air ?? 0)/5)*5);
-    const lo = Math.floor(Math.min(target(right),actual ?? 30,30)/10)*10-5;
-    const hi = Math.ceil(Math.max(raw(left),actual ?? 50,50)/10)*10+5;
-    const X = x => 44+(x-left)*372/(right-left);
-    const Y = y => 214-(y-lo)*170/(hi-lo);
-    const knee = slope && limit != null ? Math.min(right,Math.max(left,(offset-limit)/slope)) : left;
-    let svg = '<svg viewBox="0 0 442 274" role="img" aria-label="Outlet water target versus outside temperature in degrees Celsius"><text x="12" y="24">Outlet water · °C</text><text x="230" y="264" text-anchor="middle">Outside · °C</text>';
-    for(let y=lo+5;y<hi;y+=Math.ceil((hi-lo)/60)*10)
-      svg += `<path stroke="#33485c" d="M44 ${Y(y)}H416"/><text text-anchor="end" x="35" y="${Y(y)+5}">${y}</text>`;
-    for(let x=Math.ceil(left/10)*10;x<=right;x+=10)
-      svg += `<text x="${X(x)}" y="234" text-anchor="middle">${x}</text>`;
+    const X = x => 40+(x+40)*5.4;
+    const Y = y => 256-y*2.4;
+    let svg = '<svg viewBox="0 0 442 316" role="img" aria-label="Outlet water target versus outside temperature in degrees Celsius"><text x="12" y="23">Outlet water · °C</text><text x="229" y="306" text-anchor="middle">Outside · °C</text>';
+    for(let y=0;y<=90;y+=10)
+      svg += `<path stroke="#33485c" d="M40 ${Y(y)}H418"/><text text-anchor="end" x="30" y="${Y(y)+5}">${y}</text>`;
+    for(let x=-40;x<=30;x+=10)
+      svg += `<path stroke="#33485c" d="M${X(x)} 40V256"/><text x="${X(x)}" y="277" text-anchor="middle">${x}</text>`;
     if(limit!=null) {
-      svg += `<text text-anchor="end" x="427" y="24">Limit ${limit.toFixed(1)} °C</text>
-      <path stroke="#94a7ba" stroke-width="2" stroke-dasharray="5 5" d="M44 ${Y(raw(left))}L${X(knee)} ${Y(raw(knee))}"/>`;
+      svg += `<text text-anchor="end" x="424" y="23" fill="#ffd47a">Limit ${limit.toFixed(1)} °C</text>
+      <path stroke="#ffd47a" stroke-width="2" stroke-dasharray="6 5" d="M40 ${Y(limit)}H418"/>`;
     }
-    svg += `<path stroke="#60e6c6" stroke-width="4" fill="none" stroke-linejoin="round" d="M44 ${Y(target(left))}L${X(knee)} ${Y(target(knee))}L416 ${Y(target(right))}"/>`;
-    if(air!=null) {
-      svg += `<path stroke="#a4bdce" stroke-dasharray="3 4" d="M${X(air)} 44V214"/><circle fill="#112336" stroke="#60e6c6" stroke-width="3" r="8" cx="${X(air)}" cy="${Y(target(air))}"/>`;
-      if(actual!=null) svg += `<circle fill="#ffb365" r="5" cx="${X(air)}" cy="${Y(actual)}"/>`;
+    const points = [-40,-30,20,30].map(x=>X(x)+","+Y(raw(x))).join(" ");
+    svg += `<svg x="40" y="40" width="378" height="216" viewBox="40 40 378 216" overflow="hidden"><polyline points="${points}" stroke="#60e6c6" stroke-width="4" fill="none" stroke-linejoin="round"/></svg>`;
+    if(air!=null && air>=-40 && air<=30) {
+      svg += `<path stroke="#a4bdce" stroke-dasharray="3 4" d="M${X(air)} 40V256"/>`;
+      if(raw(air)>=0 && raw(air)<=90) svg += `<circle fill="#112336" stroke="#60e6c6" stroke-width="3" r="8" cx="${X(air)}" cy="${Y(raw(air))}"/>`;
+      if(actual!=null && actual>=0 && actual<=90) svg += `<circle fill="#ffb365" r="5" cx="${X(air)}" cy="${Y(actual)}"/>`;
     }
     this.el.querySelector(".plot").innerHTML = svg+"</svg>";
     this.el.querySelector(".result").textContent = air==null ? "Outside temperature unavailable" :
-      `At ${air.toFixed(1)} °C outside · ${target(air).toFixed(1)} °C preview` +
+      `At ${air.toFixed(1)} °C outside · ${raw(air).toFixed(1)} °C curve` +
+      (target(air)<raw(air) ? ` · ${target(air).toFixed(1)} °C capped` : "") +
       (actual == null ? "" : ` · ${actual.toFixed(1)} °C actual`);
   }
 }
