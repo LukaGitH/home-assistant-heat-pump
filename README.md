@@ -4,6 +4,8 @@
 
 [Check your model](#which-heat-pumps-are-compatible) · [Install with HACS](#install-a-published-version-with-hacs) · [Ask about or report another model](https://github.com/LukaGitH/phnix-khx/issues/new?template=compatibility.md)
 
+![WarmLink dashboard showing a Cooper & Hunter CH-HP15UIMPZM in heating mode, water temperatures, fan speed, power, COP and controls](docs/dashboard.png)
+
 ## Which heat pumps are compatible?
 
 Look for the model number on your heat pump's nameplate. **644** is a product code used inside the WarmLink app. You can check compatibility without finding that number on your unit.
