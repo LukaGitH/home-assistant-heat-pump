@@ -10,7 +10,13 @@
           "host": "Host or IP address",
           "port": "Port",
           "slave": "Slave address (1–247)",
-          "scan_interval": "Polling interval (seconds)"
+          "scan_interval": "Polling interval (seconds)",
+          "power_sensor": "Heat pump power meter (optional)",
+          "power_factor": "Estimated power factor"
+        },
+        "data_description": {
+          "power_sensor": "Select a dedicated active power sensor in W or kW. Leave empty to estimate from heat pump voltage and current.",
+          "power_factor": "Applies only to the estimate. Use 1 for an uncorrected estimate or a measured ratio from 0.01 to 1."
         }
       },
       "user": {
@@ -27,14 +33,21 @@
           "name": "Name",
           "hub": "Modbus hub name",
           "slave": "Slave address (1–247)",
-          "scan_interval": "Polling interval (seconds)"
+          "scan_interval": "Polling interval (seconds)",
+          "power_sensor": "Heat pump power meter (optional)",
+          "power_factor": "Estimated power factor"
+        },
+        "data_description": {
+          "power_sensor": "Select a dedicated active power sensor in W or kW. Leave empty to estimate from heat pump voltage and current.",
+          "power_factor": "Applies only to the estimate. Use 1 for an uncorrected estimate or a measured ratio from 0.01 to 1."
         }
       }
     },
     "error": {
       "cannot_connect": "Could not connect to the heat pump. Check the host, port, unit ID, and network connection.",
       "invalid_slave": "Enter a whole-number slave address.",
-      "hub_unavailable": "Cannot read the selected hub. Check the Modbus YAML hub name and slave address."
+      "hub_unavailable": "Cannot read the selected hub. Check the Modbus YAML hub name and slave address.",
+      "invalid_meter": "Select an external power sensor in W or kW."
     },
     "abort": {
       "already_configured": "This heat pump is already configured."
@@ -56,11 +69,20 @@
   "options": {
     "step": {
       "init": {
-        "title": "Polling interval",
+        "title": "Polling and electric input",
         "data": {
-          "scan_interval": "Polling interval (seconds)"
+          "scan_interval": "Polling interval (seconds)",
+          "power_sensor": "Heat pump power meter (optional)",
+          "power_factor": "Estimated power factor"
+        },
+        "data_description": {
+          "power_sensor": "Select a dedicated active power sensor in W or kW. Leave empty to estimate from heat pump voltage and current.",
+          "power_factor": "Applies only to the estimate. Use 1 for an uncorrected estimate or a measured ratio from 0.01 to 1."
         }
       }
+    },
+    "error": {
+      "invalid_meter": "Select an external power sensor in W or kW."
     }
   }
 }

@@ -21,7 +21,9 @@ class EntityIdsTest(unittest.IsolatedAsyncioTestCase):
         entities = []
         for platform in (sensor, number, switch, select):
             await platform.async_setup_entry(
-                Mock(), SimpleNamespace(runtime_data=device), entities.extend
+                Mock(),
+                SimpleNamespace(runtime_data=device, options={}),
+                entities.extend,
             )
         by_id = {entity.entity_id: entity for entity in entities}
         self.assertEqual(len(by_id), len(entities))
@@ -70,10 +72,14 @@ class EntityIdsTest(unittest.IsolatedAsyncioTestCase):
             "number.minimum_compressor_frequency": 1219,
             "number.maximum_compressor_frequency": 1220,
         }
-        self.assertEqual({e.entity_id: e._address for e in entities}, expected)
+        self.assertEqual(
+            {e.entity_id: e._address for e in entities if hasattr(e, "_address")},
+            expected,
+        )
         self.assertEqual(all_addresses(), sorted(set(expected.values())))
         self.assertEqual(by_id["sensor.operating_mode"].native_value, 3)
         self.assertEqual(
-            by_id["select.heat_pump_operating_mode"].current_option, "Hot water + heating"
+            by_id["select.heat_pump_operating_mode"].current_option,
+            "Hot water + heating",
         )
         self.assertEqual(by_id["switch.power_on_off"].unique_id, "localhost_power")

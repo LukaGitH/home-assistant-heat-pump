@@ -102,6 +102,12 @@ views:
                 name: Coil
               - entity: sensor.phnix_khx_shared_exhaust_temperature
                 name: Exhaust
+              - entity: sensor.phnix_khx_shared_electrical_input
+                name: Electrical input
+                icon: mdi:flash
+              - entity: sensor.phnix_khx_shared_estimated_electrical_input
+                name: KHX estimate
+                icon: mdi:calculator
               - entity: sensor.phnix_khx_shared_ac_input_current
                 name: Input current
               - entity: sensor.phnix_khx_shared_ac_input_voltage

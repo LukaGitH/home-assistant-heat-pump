@@ -13,7 +13,7 @@ from pathlib import Path
 import yaml
 from homeassistant import bootstrap, runner
 
-regs = {1012: 1, 2045: 381, 1158: 460}
+regs = {2062: 390, 2057: 40, 1012: 1, 2045: 381, 1158: 460}
 connections = 0
 
 
@@ -83,7 +83,7 @@ async def main(d):
         refs = set(re.findall(r"[a-z]+\.phnix_khx_shared_\w+", str(dashboard)))
         print("Dashboard refs", len(refs), "missing", refs - ids)
         assert refs and refs <= ids
-        assert len([x for x in ids if ".phnix_khx_shared_" in x]) == 43
+        assert len([x for x in ids if ".phnix_khx_shared_" in x]) == 45
         for x in (
             "sensor.water_in_temperature",
             "sensor.phnix_khx_shared_water_in_temperature",
@@ -116,6 +116,36 @@ async def main(d):
             )
             assert regs[addr] == val
         assert hass.states.get("sensor.phnix_khx_shared_operating_mode").state == "2"
+        selected = "sensor.phnix_khx_shared_electrical_input"
+        comparison = "sensor.phnix_khx_shared_estimated_electrical_input"
+        assert float(hass.states.get(selected).state) == 2702.0
+        assert hass.states.get(selected).attributes["source"] == "estimate"
+        meter = "sensor.test_meter"
+        hass.states.async_set(
+            meter, "2.3", {"unit_of_measurement": "kW", "device_class": "power"}
+        )
+        options = hass.config_entries.options
+        entry = hass.config_entries.async_entries("phnix_khx")[0]
+
+        async def change(values):
+            form = await options.async_init(entry.entry_id)
+            result = await options.async_configure(
+                form["flow_id"], {"scan_interval": 30, "power_factor": 0.91, **values}
+            )
+            assert result["type"] == "create_entry", result
+            await hass.async_block_till_done()
+
+        await change({"power_sensor": meter})
+        assert float(hass.states.get(selected).state) == 2300
+        assert float(hass.states.get(comparison).state) == 2458.8
+        hass.states.async_set(meter, "0", {"unit_of_measurement": "W"})
+        await hass.async_block_till_done()
+        assert float(hass.states.get(selected).state) == 0
+        hass.states.async_remove(meter)
+        await hass.async_block_till_done()
+        assert hass.states.get(selected).state == "unavailable"
+        await change({})
+        assert float(hass.states.get(selected).state) == 2458.8
         assert connections == 1, connections
         print("PASSED single connection and writes")
         await hass.async_stop()

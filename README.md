@@ -2,6 +2,15 @@
 
 A local Modbus TCP integration for Phnix KHX heat pumps. It provides sensor, number, switch, and select entities.
 
+## Electrical input
+
+Choose a dedicated active power sensor in W or kW during setup or open **Settings → Devices & services → Phnix KHX Heat Pump → Configure**. Select the heat pump circuit only. Clear the selection to use the KHX estimate. A selected meter that stops reporting makes the input unavailable until it recovers.
+
+- **Electrical input** follows the selected meter in watts or uses the estimate when the field is empty. The `source` attribute identifies the source.
+- **Estimated electrical input** always shows the estimate for comparison. No extra Modbus reads are needed.
+
+The KHX reports AC voltage and current. For 180–265 V the estimate uses V × A. For 320–480 V it assumes balanced three-phase line-to-line voltage and uses √3 × V × A. Other voltages give an unknown reading. Both formulas multiply by the configured power factor. The default 1.0 assumes unity power factor, so the numerical estimate equals apparent power in VA. The pump does not report a measured power factor. An approximate multiplier can be inferred from simultaneous meter readings during steady operation, but it can vary with load. Standby and auxiliary consumption can be missed. Use the meter for energy accounting.
+
 ## Try the shared dashboard with existing Modbus YAML
 
 1. Back up your HA configuration. For a manual installation, copy the folder `custom_components/phnix_khx` into your HA configuration's `custom_components` directory. Keep your native Modbus YAML enabled. Restart HA. Do not run a direct Phnix connection to the same gateway.

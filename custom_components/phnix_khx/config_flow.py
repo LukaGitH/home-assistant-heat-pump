@@ -1,4 +1,5 @@
 """Config flow for Phnix KHX heat pumps."""
+
 from __future__ import annotations
 
 import homeassistant.helpers.config_validation as cv
@@ -7,7 +8,10 @@ from homeassistant import config_entries
 from homeassistant.config_entries import OptionsFlowWithReload
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PORT
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.selector import (
+    EntitySelector,
+    EntitySelectorConfig,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -23,7 +27,46 @@ from .const import (
     DOMAIN,
 )
 from .modbus import ModbusClient, ModbusError
+from .power import FACTOR, METER
 from .shared import SharedHubClient
+
+
+def _power_fields(current):
+    return {
+        vol.Optional(
+            METER,
+            description={"suggested_value": current[METER]}
+            if current.get(METER)
+            else {},
+        ): EntitySelector(EntitySelectorConfig(domain="sensor", device_class="power")),
+        vol.Required(FACTOR, default=current.get(FACTOR, 1.0)): NumberSelector(
+            NumberSelectorConfig(
+                min=0.01, max=1, step=0.01, mode=NumberSelectorMode.BOX
+            )
+        ),
+    }
+
+
+def _invalid_meter(hass, values):
+    meter = values.get(METER)
+    if not meter:
+        return False
+    entry = er.async_get(hass).async_get(meter)
+    if entry and entry.platform == DOMAIN:
+        return True
+    state = hass.states.get(meter)
+    return (
+        state is not None
+        and state.attributes.get("unit_of_measurement") not in ("W", "kW")
+        and state.state not in ("unavailable", "unknown")
+    )
+
+
+def _power_options(values):
+    opts = {FACTOR: values.pop(FACTOR, 1.0)}
+    if meter := values.pop(METER, None):
+        opts[METER] = meter
+    return opts
 
 
 def _schema(defaults: dict | None = None) -> vol.Schema:
@@ -31,9 +74,14 @@ def _schema(defaults: dict | None = None) -> vol.Schema:
     defaults = defaults or {}
     return vol.Schema(
         {
-            vol.Required(CONF_NAME, default=defaults.get(CONF_NAME, DEFAULT_NAME)): cv.string,
+            vol.Required(
+                CONF_NAME, default=defaults.get(CONF_NAME, DEFAULT_NAME)
+            ): cv.string,
+            **_power_fields(defaults),
             vol.Required(CONF_HOST, default=defaults.get(CONF_HOST, "")): cv.string,
-            vol.Required(CONF_PORT, default=defaults.get(CONF_PORT, DEFAULT_PORT)): cv.port,
+            vol.Required(
+                CONF_PORT, default=defaults.get(CONF_PORT, DEFAULT_PORT)
+            ): cv.port,
             vol.Required(
                 CONF_SLAVE,
                 default=defaults.get(CONF_SLAVE, DEFAULT_SLAVE),
@@ -74,7 +122,9 @@ class PhnixKHXConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_shared(self, user_input: dict | None = None) -> dict:
         """Check the existing hub without opening a separate TCP connection."""
         errors = {}
-        if user_input is not None:
+        if user_input is not None and _invalid_meter(self.hass, user_input):
+            errors[METER] = "invalid_meter"
+        elif user_input is not None:
             hub = user_input["hub"].strip()
             slave = user_input[CONF_SLAVE]
             identity = f"hub:{hub}:{slave}"
@@ -87,6 +137,7 @@ class PhnixKHXConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             else:
                 return self.async_create_entry(
                     title=user_input[CONF_NAME],
+                    options=_power_options(user_input),
                     data={
                         "hub": hub,
                         CONF_HOST: identity,
@@ -97,15 +148,23 @@ class PhnixKHXConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         defaults = user_input or {}
         return self.async_show_form(
             step_id="shared",
-            data_schema=vol.Schema({
-                vol.Required(CONF_NAME, default=defaults.get(CONF_NAME, DEFAULT_NAME)): cv.string,
-                vol.Required("hub", default=defaults.get("hub", "waveshare1")): cv.string,
-                vol.Required(CONF_SLAVE, default=defaults.get(CONF_SLAVE, 1)): vol.All(
-                    cv.positive_int, vol.Range(min=1, max=247)
-                ),
-                vol.Required(CONF_SCAN_INTERVAL, default=defaults.get(CONF_SCAN_INTERVAL, 30)):
-                    vol.All(cv.positive_int, vol.Range(min=1, max=3600)),
-            }),
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_NAME, default=defaults.get(CONF_NAME, DEFAULT_NAME)
+                    ): cv.string,
+                    **_power_fields(defaults),
+                    vol.Required(
+                        "hub", default=defaults.get("hub", "waveshare1")
+                    ): cv.string,
+                    vol.Required(
+                        CONF_SLAVE, default=defaults.get(CONF_SLAVE, 1)
+                    ): vol.All(cv.positive_int, vol.Range(min=1, max=247)),
+                    vol.Required(
+                        CONF_SCAN_INTERVAL, default=defaults.get(CONF_SCAN_INTERVAL, 30)
+                    ): vol.All(cv.positive_int, vol.Range(min=1, max=3600)),
+                }
+            ),
             errors=errors,
         )
 
@@ -118,6 +177,8 @@ class PhnixKHXConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 errors[CONF_SLAVE] = "invalid_slave"
             else:
                 user_input[CONF_SLAVE] = int(user_input[CONF_SLAVE])
+            if _invalid_meter(self.hass, user_input):
+                errors[METER] = "invalid_meter"
             if not errors and await _test_connection(self.hass, user_input):
                 unique_id = (
                     f"{user_input[CONF_HOST].lower()}:"
@@ -127,6 +188,7 @@ class PhnixKHXConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 self._abort_if_unique_id_configured()
                 return self.async_create_entry(
                     title=user_input.pop(CONF_NAME),
+                    options=_power_options(user_input),
                     data=user_input,
                 )
             if not errors:
@@ -165,23 +227,28 @@ class PhnixKHXConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class PhnixKHXOptionsFlow(OptionsFlowWithReload):
-    """Allow changing the polling interval from the integration page."""
+    """Configure polling and the source of electrical readings."""
 
     async def async_step_init(self, user_input: dict | None = None) -> dict:
-        """Set the polling interval."""
+        """Clearing the optional meter selects the fallback."""
+        errors = {}
         if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
+            if not _invalid_meter(self.hass, user_input):
+                return self.async_create_entry(title="", data=user_input)
+            errors[METER] = "invalid_meter"
         current = self.config_entry.options.get(
             CONF_SCAN_INTERVAL,
             self.config_entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
         )
         return self.async_show_form(
             step_id="init",
+            errors=errors,
             data_schema=vol.Schema(
                 {
+                    **_power_fields(user_input or self.config_entry.options),
                     vol.Required(CONF_SCAN_INTERVAL, default=current): vol.All(
                         cv.positive_int, vol.Range(min=1, max=3600)
-                    )
+                    ),
                 }
             ),
         )

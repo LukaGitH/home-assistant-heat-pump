@@ -1,4 +1,5 @@
 """Sensor platform for Phnix KHX - read-only telemetry, state and bitfields."""
+
 from __future__ import annotations
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
@@ -9,6 +10,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import PhnixKHXDevice
 from .const import DOMAIN, SENSORS
+from .power import ElectricalInput
 
 _DEVICE_CLASS = {
     "temperature": SensorDeviceClass.TEMPERATURE,
@@ -24,7 +26,13 @@ async def async_setup_entry(
 ) -> None:
     """Set up entities for a configured heat pump."""
     device: PhnixKHXDevice = entry.runtime_data
-    async_add_entities([PhnixKHXSensor(device, spec) for spec in SENSORS])
+    async_add_entities(
+        [
+            *(PhnixKHXSensor(device, spec) for spec in SENSORS),
+            ElectricalInput(device, entry.options),
+            ElectricalInput(device, entry.options, comparison=True),
+        ]
+    )
 
 
 class PhnixKHXSensor(CoordinatorEntity, SensorEntity):
