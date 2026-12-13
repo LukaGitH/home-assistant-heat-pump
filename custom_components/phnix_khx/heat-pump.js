@@ -60,6 +60,7 @@ function diagram(read, estimated, thermal, animate, badge) {
   ${text(34, 346, title, 21, "#b5c8dd", 500)}
   ${text(34, 382, value + `<tspan font-size="20" fill="#adc3da"> ${value === "--" ? "" : unit}</tspan>`, value.length > 7 ? 24 : 32, "#f4f9ff", 600)}
 </g>`;
+  const flow = read("khx_estimated_flow");
   const delta = inlet == null || outlet == null ? null : outlet - inlet;
   const fan = (
     rpm,
@@ -109,6 +110,10 @@ ${text(255, 113, esc(badge || "R290"), 18, "#e1eaf2", 800, 'letter-spacing="2"')
 ${repeat(3, (i) => `<rect x="${266 + i * 14}" y="239" width="9" height="4" rx="2" fill="${hz > 0 ? mint : "#738394"}"/>`)}
 ${[46, 247, 327].map((x) => [88, 269].map((y) => `<circle cx="${x}" cy="${y}" r="2" fill="#263441"/>`).join("")).join("")}
 ${dual ? fan(rpm, 130, 0.49) + fan(read("fan_2_speed"), 228, 0.49) : fan(rpm, 179, 1)}
+${thermal === "external COP" || thermal === "heat meter"
+  ? text(418, 303, "Est. flow", 21, "#b5c8dd") +
+    text(547, 303, flow == null ? "--" : num(flow, 1) + " L/min", 23, mint, 600)
+  : ""}
 <rect y="315" width="720" height="89" fill="#0a1422" opacity=".66"/>
 <path d="M0 315H720 M230 333v53 M480 333v53" stroke="#304254"/>
 ${metric(41, dual ? "Fans · RPM" : "Fan", dual ? num(rpm) + " / " + num(read("fan_2_speed")) : num(rpm), dual ? "" : "RPM", '<circle r="14"/><path d="M0 0Q-16 -9 -3 -12Z M0 0Q15 -11 11 2Z M0 0Q1 17 -10 8Z" fill="currentColor"/>')}
@@ -464,11 +469,17 @@ class PhnixCard extends HTMLElement {
           : src === "water flow"
             ? "Thermal output uses measured water flow and the difference between supply and return temperatures for plain water."
             : "COP uses thermal power from the heat meter divided by electrical input.";
+    const showFlow = src === "external COP" || src === "heat meter";
+    const flowAttrs = this.item("khx_estimated_flow")?.attributes;
+    const flowNote = showFlow
+      ? (flowAttrs?.reason || "Estimated flow uses thermal power and the supply-return temperature difference for plain water. Rolling median over " + (flowAttrs?.window_seconds ?? 180) + " seconds.")
+      : "";
     this.help = [
       power.source === "estimate"
         ? `Estimated input uses voltage and current with a factor of ${power.power_factor}. Standby loads may be missed.`
         : `Power meter · ${power.power_sensor || "unavailable"}`,
       flowHelp,
+      ...(showFlow ? [flowNote] : []),
     ];
     if (read("electrical_input") == null)
       this.help.push(
@@ -500,9 +511,10 @@ class PhnixCard extends HTMLElement {
           ["electrical_input", "Electrical input"],
           ["estimated_electrical_input", "Pump estimate"],
           ["khx_heating_power", "Thermal power"],
+          ...(showFlow ? [["khx_estimated_flow", "Estimated water flow"]] : []),
           ["khx_cop", "COP"],
           ["khx_thermal_source", "Thermal source"],
-        ]) + note(flowHelp),
+        ]) + note(flowHelp) + (showFlow ? note(flowNote) : ""),
       )}
       ${panel(
         "Energy and cost",

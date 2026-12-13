@@ -70,6 +70,7 @@ METRICS = {
     "fault_status": ("Controller diagnostics", None),
     "thermal_source": ("Thermal source", None),
     "heating_power": ("Thermal power", "W"),
+    "estimated_flow": ("Estimated water flow", "L/min"),
     "cop": ("COP", None),
     "starts_today": ("Compressor starts today", None),
     "average_run": ("Average completed cycle", "min"),
@@ -99,6 +100,9 @@ class Metric(CoordinatorEntity, SensorEntity):
         self._attr_native_unit_of_measurement = (
             currency if key == "cost_today" else unit
         )
+        if key == "estimated_flow":
+            self._attr_icon = "mdi:waves-arrow-right"
+            self._attr_suggested_display_precision = 1
         if key == "heating_power":
             self._attr_device_class = SensorDeviceClass.POWER
 
@@ -110,6 +114,12 @@ class Metric(CoordinatorEntity, SensorEntity):
     @property
     def extra_state_attributes(self):
         monitor = self.device.monitor
+        if self.key == "estimated_flow":
+            return {
+                "source": monitor.values.get("thermal_source"),
+                "window_seconds": monitor.flow.window,
+                "reason": monitor.flow.reason,
+            }
         if self.key == "electricity_today":
             estimated = monitor.state.get("today", {}).get(
                 "estimated_input", False

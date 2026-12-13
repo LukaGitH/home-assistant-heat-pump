@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import math
+from collections import deque
+from statistics import median
 
 from .controller import FAULTS, faults, operating_state
+from .modbus import signed16
 from .models import profile
 from .power import estimate, meter_watts
 
@@ -46,8 +49,6 @@ def performance(data, opts, get):
         )
         scale = FLOW_UNITS.get(unit)
         if scale and flow is not None and flow >= 0 and 2045 in data and 2046 in data:
-            from .modbus import signed16
-
             delta = (signed16(data[2046]) - signed16(data[2045])) / 10
             heat = 1163 * flow * scale * delta
     elif opts.get("cop_sensor"):
@@ -65,11 +66,58 @@ def performance(data, opts, get):
     return watts, heat, cop, source
 
 
+class FlowEstimate:
+    """Infer plain-water flow only from independent thermal power and delta T."""
+
+    def __init__(self, interval):
+        self.samples = deque()
+        self.start = None
+        self.window = max(180, 3 * interval)
+        self.max_gap = max(45, 2 * interval + 10)
+        self.reason = "Waiting for heating"
+
+    def reset(self, reason):
+        self.samples.clear()
+        self.start = None
+        self.reason = reason
+
+    def update(self, data, timestamp, mode, heat, source):
+        if source not in ("external COP", "heat meter"):
+            return self.reset("Requires a heat meter or independent COP")
+        if mode != "Heating" or not 0 < data.get(2072, 0) < 32768:
+            return self.reset("Waiting for space heating")
+        if not data.get(2019, 0) & 16:
+            return self.reset("Waiting for water circulation")
+        if heat is None or not math.isfinite(heat) or heat <= 0:
+            return self.reset("Thermal power unavailable")
+        if 2045 not in data or 2046 not in data:
+            return self.reset("Water temperature unavailable")
+        delta = (signed16(data[2046]) - signed16(data[2045])) / 10
+        if delta < 1:
+            return self.reset("Waiting for at least 1 °C supply-return difference")
+        if self.samples and not 0 < timestamp - self.samples[-1][0] <= self.max_gap:
+            self.reset("Waiting for fresh samples")
+        if self.start is None:
+            self.start = timestamp
+        # 1163 W per (m³/h · K), and 1 L/min = 0.06 m³/h.
+        self.samples.append((timestamp, heat / (1163 * 0.06 * delta)))
+        while self.samples[0][0] < timestamp - self.window:
+            self.samples.popleft()
+        if timestamp - self.start < 60 or len(self.samples) < 3:
+            self.reason = (
+                "Collecting heating samples (at least 60 seconds and 3 readings)"
+            )
+            return None
+        self.reason = None
+        return round(median(rate for _, rate in self.samples), 1)
+
+
 class Monitor:
     def __init__(self, state, options, interval):
         self.state = state or {}
         self.options = options
         self.interval = interval
+        self.flow = FlowEstimate(interval)
         self.last = None
         self.second = 0
         self.values = {}
@@ -173,6 +221,9 @@ class Monitor:
             if all(a in data for a in FAULTS)
             else (f"{len(active)} active (partial)" if active else "Incomplete"),
             "heating_power": heat,
+            "estimated_flow": self.flow.update(
+                data, now.timestamp(), mode, heat, source
+            ),
             "cop": cop,
             "thermal_source": source,
             "average_run": today["completed_seconds"] / 60 / today["completed"]

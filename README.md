@@ -88,6 +88,12 @@ In setup or **Configure**, choose at most one thermal source. Leave all three bl
 | Existing COP sensor | Estimated from COP × (electrical input − auxiliary watts), with input floored at zero | Supplied directly by the external sensor |
 | None | Unknown | Unknown |
 
+### Estimated water flow
+
+With an external COP or heat meter, Overview and Performance show **Est. flow** in L/min during space heating. The estimate divides thermal watts by 69.78 times the outlet-minus-inlet temperature difference in °C, assuming plain water. The calculation uses the existing thermal power estimate, including any configured auxiliary deduction. The result is never fed back into power or COP. A COP derived from an assumed flow cannot independently verify that flow.
+
+The rolling median uses three minutes of readings (or three polling intervals if longer). It requires at least one minute and three samples with the compressor and circulation pump running and a temperature difference of at least 1 °C. Missing inputs, long gaps, defrost and other operating modes restart collection. Tap the heat pump to see why a reading is missing. A configured flow sensor already supplies flow, so the card omits the estimate in that mode.
+
 Use measured flow of plain water in m³/h, L/min, L/h or L/s. Glycol mixtures need a suitable heat meter. Negative water-side output represents heat removed from water, for example during defrost. The external COP method is an estimate. Leave the auxiliary allowance at zero unless the supplied COP excludes those loads. A preset COP or rated flow does not measure live output.
 
 Daily and monthly ratios divide accumulated thermal energy by electrical energy over matching observations. Negative thermal samples count against heating. These are sampled figures, not billing data. Gaps, sensor lag and configuration changes affect totals. Counts start with observed transitions, and the mean cycle only includes fully observed runs. Statistics use local calendar days. Counters and fault history are checkpointed every few minutes and saved on unload. A fixed price per kWh enables a daily cost estimate in the configured currency.

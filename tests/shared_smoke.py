@@ -124,7 +124,7 @@ modbus:
         refs = set(re.findall(r"[a-z]+\.phnix_khx_shared_\w+", str(dashboard)))
         print("Dashboard refs", len(refs), "missing", refs - ids)
         assert refs and refs <= ids
-        assert len([x for x in ids if ".phnix_khx_shared_" in x]) == 85
+        assert len([x for x in ids if ".phnix_khx_shared_" in x]) == 86
         for x in (
             "sensor.water_in_temperature",
             "sensor.phnix_khx_shared_water_in_temperature",
@@ -157,6 +157,9 @@ modbus:
             )
             assert regs[addr] == val
         assert hass.states.get("sensor.phnix_khx_shared_operating_mode").state == "2"
+        flow_est = hass.states.get("sensor.phnix_khx_shared_khx_estimated_flow")
+        assert flow_est.state == "unknown"
+        assert flow_est.attributes["unit_of_measurement"] == "L/min"
         selected = "sensor.phnix_khx_shared_electrical_input"
         comparison = "sensor.phnix_khx_shared_estimated_electrical_input"
         assert float(hass.states.get(selected).state) == 2702.0

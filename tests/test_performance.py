@@ -90,6 +90,59 @@ class TestMonitor(unittest.IsolatedAsyncioTestCase):
                     faults({address: 1 << bit}), [f"{address}.{bit} · {label}"]
                 )
 
+    def test_flow_from_independent_cop(self):
+        monitor = Monitor({}, self.opts | {"cop_sensor": "cop", "aux_watts": 170}, 10)
+        self.inputs.update(w=reading(2380, "W"), cop=reading(3.4))
+
+        def sample(t, extra):
+            monitor.update(
+                self.data | {2045: 415, 2046: 444} | extra,
+                self.time + timedelta(seconds=t),
+                self.inputs.get,
+            )
+            return monitor.values["estimated_flow"]
+
+        for t in range(0, 60, 10):
+            self.assertIsNone(sample(t, {}))
+        self.assertEqual(sample(60, {}), 37.1)
+        self.assertEqual(sample(70, {2046: 430}), 37.1)
+        self.assertEqual(monitor.values["cop"], 3.4)
+        self.assertEqual(monitor.values["heating_power"], 7514)
+        self.assertIsNone(sample(80, {2012: 2}))
+        self.assertIsNone(sample(90, {}))
+        for t in range(100, 160, 10):
+            result = sample(t, {2046: 445})
+        self.assertEqual(result, 35.9)
+        self.assertIsNone(sample(300, {}))
+
+    def test_flow_inputs_and_modes(self):
+        for invalid in [
+            {2012: 0},
+            {2012: 4},
+            {2072: 0},
+            {2019: 1},
+            {2046: 408},
+            {2046: 399},
+            {2045: None},
+        ]:
+            monitor = Monitor({}, {"heat_sensor": "q"}, 30)
+            for t in (0, 30, 60):
+                monitor.update(
+                    self.data, self.time + timedelta(seconds=t), self.inputs.get
+                )
+            self.assertEqual(monitor.values["estimated_flow"], 28.7)
+            data = {k: v for k, v in (self.data | invalid).items() if v is not None}
+            monitor.update(data, self.time + timedelta(seconds=90), self.inputs.get)
+            self.assertIsNone(monitor.values["estimated_flow"])
+            self.assertTrue(monitor.flow.reason)
+        for opts in ({}, {"flow_sensor": "flow"}, {"heat_sensor": "missing"}):
+            monitor = Monitor({}, opts, 30)
+            for t in (0, 30, 60):
+                monitor.update(
+                    self.data, self.time + timedelta(seconds=t), self.inputs.get
+                )
+            self.assertIsNone(monitor.values["estimated_flow"])
+
     def test_tracking(self):
         m = Monitor({}, self.opts | {"heat_sensor": "q", "tariff": 0.2}, 30)
 
