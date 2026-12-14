@@ -26,7 +26,9 @@ async def async_setup_entry(
     device: PhnixKHXDevice = entry.runtime_data
     numbers = NUMBERS + ([HEATING_LIMIT] if device.heating_limit else [])
     if device.curve_enabled:
-        numbers += CURVE_NUMBERS
+        numbers += [
+            s for s in CURVE_NUMBERS if s["address"] != 1235 or device.offset_enabled
+        ]
     limits_lock = asyncio.Lock()
     async_add_entities(
         [
@@ -66,16 +68,16 @@ class PhnixKHXNumber(CoordinatorEntity, NumberEntity):
 
     @property
     def native_value(self) -> float | None:
-        if self._address == 1234:
+        if self._address in (1234, 1235):
             raw = self._device.raw(self._address)
             return raw / 10 if valid_curve_raw(self._address, raw) else None
         # settings registers are two's-complement (a limit may be negative)
         return self._device.value(self._address, self._scale, signed=True)
 
     async def async_set_native_value(self, value: float) -> None:
-        if self._address == 1234:
+        if self._address in (1234, 1235):
             raw = round(value * 10)
-            if value != raw / 10 or not valid_curve_raw(self._address, raw):
+            if abs(value - raw / 10) > 1e-8 or not valid_curve_raw(self._address, raw):
                 raise HomeAssistantError("Invalid curve value or step")
         if self._address == 1228 and (value % 1 or not 20 <= value <= 85):
             raise HomeAssistantError("Choose a whole number from 20 to 85 °C")

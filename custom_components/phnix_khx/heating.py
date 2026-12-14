@@ -34,6 +34,16 @@ CURVE_NUMBERS = [
         "max": 3.5,
         "step": 0.1,
     },
+    {
+        "key": "heating_curve_offset",
+        "name": "Heating curve offset at 0 °C",
+        "address": 1235,
+        "scale": 0.1,
+        "unit": "°C",
+        "min": 0,
+        "max": 85,
+        "step": 1,
+    },
 ]
 
 

@@ -81,6 +81,7 @@ class PhnixKHXDevice:
     ) -> None:
         self.profile = profile({})
         self.curve_enabled = False
+        self.offset_enabled = False
         self.weather_compensation = False
         self.heating_limit = False
         self.name = name
@@ -112,6 +113,7 @@ class PhnixKHXDevice:
             if address in (1234, 1235):
                 if (
                     not self.curve_enabled
+                    or (address == 1235 and not self.offset_enabled)
                     or not any(spec["address"] == address for spec in CURVE_NUMBERS)
                     or not valid_curve_raw(address, value)
                 ):
@@ -178,7 +180,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
                 )
             ]
         )
-        add_extra_js_url(hass, url + "?v=1.7.2")
+        add_extra_js_url(hass, url + "?v=1.8.0")
     for device_config in config.get(DOMAIN, []):
         hass.async_create_task(
             hass.config_entries.flow.async_init(
@@ -261,6 +263,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
     device.profile = profile(entry.options)
     device.curve_enabled = curve
+    device.offset_enabled = curve and entry.options.get("verified_offset", False)
     device.weather_compensation = weather
     device.heating_limit = limit
     device.io_lock = io_lock
@@ -325,6 +328,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     )
         device.card_meta = {
             "weather_compensation": weather,
+            "offset_enabled": device.offset_enabled,
             "heating_limit": limit,
             "overrides": ids,
             "outputs": {str(bit): label for bit, label in OUTPUTS.items()},

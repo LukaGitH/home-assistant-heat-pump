@@ -248,6 +248,35 @@ modbus:
             assert regs[1234] == round(temp * 10)
             assert float(hass.states.get(slope).state) == temp
             assert regs[1235] == 450 and regs[1228] == 460
+        offset = "number.phnix_khx_shared_heating_curve_offset"
+        assert not meta["offset_enabled"]
+        assert hass.states.get(offset) is None
+        from custom_components.phnix_khx.modbus import ModbusError
+
+        try:
+            await entry.runtime_data.write_register(1235, 440)
+        except ModbusError:
+            pass
+        else:
+            raise AssertionError("Offset write was allowed without verification")
+        assert regs[1235] == 450
+        await change(
+            {
+                "weather_compensation": True,
+                "heating_limit": True,
+                "verified_offset": True,
+                "model": "CH-HP15UIMPZM",
+            }
+        )
+        meta = hass.states.get("sensor.phnix_khx_shared_khx_operating_state").attributes
+        assert meta["offset_enabled"]
+        assert meta["overrides"]["number.heating_curve_offset"] == offset
+        assert float(hass.states.get(offset).state) == 45
+        for temp in (44, 45):
+            await set_number(offset, temp)
+            assert regs[1235] == temp * 10
+            assert float(hass.states.get(offset).state) == temp
+            assert regs[1234] == 6 and regs[1228] == 460
         regs[1234] = 8  # changed on controller since last poll
         for entity, value in [
             (target, 41),
@@ -255,6 +284,7 @@ modbus:
             (ceiling, 46.5),
             (slope, 0.7),
             (slope, 0.65),
+            (offset, 44.5),
         ]:
             try:
                 await set_number(entity, value)

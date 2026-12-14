@@ -40,6 +40,7 @@ EXTRA = (
     "model_name",
     "fan_layout",
     "weather_compensation",
+    "verified_offset",
     "heating_limit",
     "plate_heater",
     "aux_watts",
@@ -69,6 +70,9 @@ def _power_fields(current):
         ),
         vol.Required(
             "weather_compensation", default=current.get("weather_compensation", False)
+        ): bool,
+        vol.Required(
+            "verified_offset", default=current.get("verified_offset", False)
         ): bool,
         vol.Required(
             "heating_limit", default=current.get("heating_limit", False)

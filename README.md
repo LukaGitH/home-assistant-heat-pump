@@ -75,7 +75,9 @@ Open **Settings → Weather compensation** to preview a linear heating curve in 
 
 With the **CH-HP15UIMPZM** profile and weather compensation selected, move **Selected slope** and press **Apply slope**. Moving the slider alone sends nothing. The integration checks the current slope, writes register 1234 in tenths and verifies the result by reading it back. A change at the controller from 0.6 to 0.7 was observed as 6 to 7 on this model. Automations can use the Heating curve slope number directly.
 
-Offset remains read-only. Register 1235 matched 45 °C on the display but has not been independently verified. Use the controller to change offset or enable compensation. Other models have no slope write control.
+Use **Offset at 0 °C** to move the curve up or down in 1 °C steps. By default this changes the graph only. Register 1235 matched the 45 °C display value on one CH-HP15UIMPZM. Before enabling writes, verify that changing only the offset on the physical controller changes the corresponding reading in Home Assistant by the same amount. Allow at least one minute for polling.
+
+Once verified, select **Enable verified offset control (1235)** in Configure. **Apply offset** sends only the selected offset and checks the controller readback. Each slider has its own Reset button. Applying slope leaves offset unchanged and vice versa. Both controls require the CH-HP15UIMPZM profile and weather compensation option. The heating ceiling is separate.
 
 ## Thermal power and COP
 
