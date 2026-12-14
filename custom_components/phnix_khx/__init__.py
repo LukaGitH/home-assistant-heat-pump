@@ -11,7 +11,7 @@ from pathlib import Path
 import homeassistant.helpers.config_validation as cv
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import Platform
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import entity_registry as er
@@ -168,6 +168,11 @@ def all_addresses() -> list[int]:
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     """Import any legacy YAML entries into the UI-managed config-entry system."""
+    from homeassistant.components import websocket_api
+
+    from .history import graph_history
+
+    websocket_api.async_register_command(hass, graph_history)
     if "frontend" in hass.config.components:
         from homeassistant.components.frontend import add_extra_js_url
         from homeassistant.components.http import StaticPathConfig
@@ -180,7 +185,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
                 )
             ]
         )
-        add_extra_js_url(hass, url + "?v=1.8.0")
+        add_extra_js_url(hass, url + "?v=1.9.0")
     for device_config in config.get(DOMAIN, []):
         hass.async_create_task(
             hass.config_entries.flow.async_init(
@@ -270,6 +275,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     device.card_meta = {}
     device.monitor = monitor
     device.store = store
+
+    async def save_on_stop(event):
+        await store.async_save(monitor.state)
+
+    entry.async_on_unload(
+        hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, save_on_stop)
+    )
     device.plan = plan
     entry.runtime_data = device
     _LOGGER.info(

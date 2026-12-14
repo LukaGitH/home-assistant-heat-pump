@@ -123,6 +123,27 @@ class Monitor:
         self.values = {}
         self.cycle = None
 
+    def _sample(self, data, timestamp, watts, heat, mode):
+        """Keep the first successful poll of each UTC minute across restarts."""
+        rows = self.state.get("samples", [])
+        if rows and rows[-1][0] // 60 == timestamp // 60:
+            return
+        temperatures = [
+            signed16(data[address]) / 10 if address in data else None
+            for address in (2045, 2046, 2047)
+        ]
+        row = [
+            timestamp,
+            *temperatures,
+            data.get(2072),
+            round(watts) if watts is not None else None,
+            round(heat) if heat is not None else None,
+            mode,
+        ]
+        self.state["samples"] = [
+            r for r in rows[-1439:] if timestamp - 86400 < r[0] < timestamp
+        ] + [row]
+
     def update(self, data, now, get):
         state = self.state
         mode = operating_state(data)
@@ -132,6 +153,7 @@ class Monitor:
             state["dual"] = True
         fans = profile(self.options).fans or (2 if state.get("dual") else 1)
         watts, heat, cop, source = performance(data, self.options, get)
+        self._sample(data, int(now.timestamp()), watts, heat, mode)
         active = faults(data)
         if all(a in data for a in FAULTS):
             previous = state.get("active", [])

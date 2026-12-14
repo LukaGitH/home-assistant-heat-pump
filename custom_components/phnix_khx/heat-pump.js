@@ -1,4 +1,4 @@
-// Self-contained Lovelace card. No network requests or external dependencies.
+// Self-contained Lovelace card. No external requests or external dependencies.
 function diagram(read, estimated, thermal, animate, badge, mode) {
   const outside = read("ambient_temperature"),
     coil = read("coil_temperature");
@@ -196,6 +196,13 @@ button.row b{color:var(--primary-color)}button.row:hover{background:var(--second
 .signals .row{font:13px/1.35 ui-monospace,monospace;min-height:34px}.signals b{white-space:nowrap}
 dialog{background:var(--card-background-color);color:inherit;border:1px solid var(--divider-color);width:min(420px,90vw);border-radius:18px;padding:22px;box-shadow:0 10px 55px #0005}dialog::backdrop{background:#0006}
 dialog button{float:right;padding:8px 20px;border-radius:24px;background:#79dfcc;color:#102631}
+.range,.since{grid-column:1/-1}.range{display:flex;align-items:center;gap:6px;margin-top:8px}.range strong{margin-right:auto;font-size:19px}
+.range button{padding:9px 16px;border-radius:20px;background:var(--secondary-background-color)}
+.range button[aria-pressed=true]{background:var(--primary-color);color:var(--text-primary-color,white)}
+.since,.stamp,.trend{color:var(--secondary-text-color);font-size:13px}.stamp{text-align:right}
+.trend{display:block;width:100%;touch-action:pan-y;cursor:crosshair;margin:10px 0;fill:currentColor;font:14px sans-serif}
+.trendLegend{display:flex;gap:5px 14px;flex-wrap:wrap;font-size:13px;font-variant-numeric:tabular-nums}
+.trendLegend .dot{margin-right:5px}.trendLegend b{font-weight:550}
 #charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
 @container(max-width:850px){.top{grid-template-columns:1fr}.grid{grid-template-columns:1fr 1fr}}
 @container(max-width:600px){.grid,#charts{grid-template-columns:1fr}nav{gap:0}nav button{font-size:12px;padding:10px 1px}.panel{padding:13px}.top{gap:10px}.banner strong{font-size:15px}.tile{font-size:13px;padding:9px}.tile b{font-size:14px}}
@@ -347,6 +354,167 @@ class HeatingCurve {
       (actual == null ? "" : ` · ${actual.toFixed(1)} °C actual`);
   }
 }
+const modeColors = {
+  Heating: "#18b896",
+  Cooling: "#2196f3",
+  Defrosting: "#91b5ff",
+  "Hot water": "#ff8954",
+  Disinfection: "#c784ef",
+  Standby: "#8796a7",
+  Off: "#616978",
+  Fault: "#ee4552",
+};
+
+function showHistory(el, data, hours, zone, select) {
+  const { end, gap } = data;
+  const start = end - hours * 3600;
+  const rows = data.rows.filter((r) => r[0] > start);
+  const x = (t) => 42 + ((t - start) * 326) / (end - start);
+  const clock = new Intl.DateTimeFormat("en-GB", {
+    timeZone: zone,
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const time = (t) => clock.format(t * 1000);
+  el.innerHTML = `<div class="range"><strong>History</strong>${[1, 6, 24]
+    .map(
+      (h) =>
+        `<button aria-pressed="${hours === h}" data-hours="${h}">${h} h</button>`,
+    )
+    .join("")}</div>`;
+  for (const btn of el.querySelectorAll("button"))
+    btn.onclick = () => select(Number(btn.dataset.hours));
+  if (!rows.length) {
+    el.insertAdjacentHTML("beforeend", note("Waiting for the first sample."));
+    return;
+  }
+  if (rows[0][0] > start + gap)
+    el.insertAdjacentHTML(
+      "beforeend",
+      `<div class="since">Samples from ${time(rows[0][0])} · Updated every minute</div>`,
+    );
+  const axes = Array.from({ length: 5 }, (_, i) => {
+    const t = start + (i * (end - start)) / 4;
+    return `<text x="${x(t)}" y="146" text-anchor="middle">${time(t)}</text>`;
+  }).join("");
+  const charts = [];
+  function plot(title, unit, series) {
+    const modes = !series;
+    let svg = axes;
+    if (modes) {
+      const labels = new Set();
+      for (let i = 0; i < rows.length;) {
+        const t = rows[i][0],
+          mode = rows[i][7];
+        let last = i++;
+        while (
+          i < rows.length &&
+          rows[i][7] === mode &&
+          rows[i][0] - rows[last][0] <= gap
+        )
+          last = i++;
+        if (!mode) continue;
+        labels.add(mode);
+        const until = Math.min(end, rows[last][0] + 60, rows[i]?.[0] ?? end);
+        svg += `<rect x="${x(t)}" y="46" width="${Math.max(1.5, x(until) - x(t))}" height="44" fill="${modeColors[mode] || "#999"}"/>`;
+      }
+      series = [...labels].map((mode) => [7, mode, modeColors[mode] || "#999"]);
+    } else {
+      const values = rows
+        .flatMap((r) => series.map(([k]) => r[k]))
+        .filter(Number.isFinite);
+      const low = Math.min(...values),
+        high = Math.max(...values);
+      const step = Math.max(1, Math.ceil((high - Math.floor(low)) / 4));
+      const base = values.length ? Math.floor(low) : 0;
+      const y = (v) => 124 - ((v - base) * 28) / step;
+      for (let i = 0; i <= 4; i++) {
+        const value = base + i * step,
+          py = y(value);
+        svg += `<path d="M42 ${py}H368" stroke="currentColor" opacity=".16"/><text x="36" y="${py + 4}" text-anchor="end">${value}</text>`;
+      }
+      for (const [k, , color] of series) {
+        let path = "",
+          last = null;
+        for (const r of rows) {
+          if (!Number.isFinite(r[k])) {
+            last = null;
+            continue;
+          }
+          const move = last === null || r[0] - last > gap;
+          path +=
+            (move ? "M" : "L") +
+            x(r[0]).toFixed(2) +
+            " " +
+            y(r[k]).toFixed(2) +
+            (move ? "h0" : "");
+          last = r[0];
+        }
+        svg += `<path d="${path}" fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`;
+      }
+    }
+    const legend = series
+      .map(
+        ([k, label, color]) =>
+          `<span><i class="dot" style="background:${color}"></i>${esc(label)} ${modes ? "" : `<b data-k="${k}"></b>`}</span>`,
+      )
+      .join("");
+    el.insertAdjacentHTML(
+      "beforeend",
+      panel(
+        title,
+        `<div class="trendLegend">${legend}</div><svg class="trend" viewBox="0 0 390 154" role="img" aria-label="${title}">${svg}<line y1="8" y2="125" stroke="currentColor" opacity=".5" stroke-dasharray="3 3"/></svg><div class="stamp"></div>`,
+      ),
+    );
+    const box = el.lastElementChild,
+      graph = box.querySelector("svg");
+    charts.push((row, t) => {
+      const cursor = graph.querySelector("line");
+      cursor.setAttribute("x1", x(t));
+      cursor.setAttribute("x2", x(t));
+      for (const b of box.querySelectorAll("[data-k]")) {
+        const v = row?.[b.dataset.k];
+        b.textContent = v == null ? "—" : v + " " + unit;
+      }
+      box.querySelector(".stamp").textContent =
+        time(t) +
+        (row ? (modes ? " · " + (row[7] || "—") : "") : " · No sample");
+    });
+    graph.onpointerdown = graph.onpointermove = (event) => {
+      const pt = new DOMPoint(event.clientX, event.clientY).matrixTransform(
+        graph.getScreenCTM().inverse(),
+      );
+      const t =
+        start + Math.min(1, Math.max(0, (pt.x - 42) / 326)) * (end - start);
+      const nearest = rows.reduce((a, b) =>
+        Math.abs(a[0] - t) < Math.abs(b[0] - t) ? a : b,
+      );
+      inspect(
+        Math.abs(nearest[0] - t) <= Math.max(60, gap / 2) ? nearest : null,
+        t,
+      );
+    };
+    graph.onpointerleave = (e) => {
+      if (e.pointerType === "mouse") inspect(rows.at(-1));
+    };
+  }
+  function inspect(row, t) {
+    charts.forEach((update) => update(row, row?.[0] ?? t));
+  }
+  plot("Water", "°C", [
+    [1, "Return", "#279dea"],
+    [2, "Supply", "#f47a44"],
+    [3, "Hot water", "#b282eb"],
+  ]);
+  plot("Compressor", "Hz", [[4, "Frequency", "#17b897"]]);
+  plot("Power", "W", [
+    [5, "Electric", "#279dea"],
+    [6, "Thermal", "#f47a44"],
+  ]);
+  plot("Operating state");
+  inspect(rows.at(-1));
+}
+
 class PhnixCard extends HTMLElement {
   constructor() {
     super();
@@ -374,8 +542,6 @@ class PhnixCard extends HTMLElement {
   }
   set hass(hass) {
     this._hass = hass;
-    for (const card of this.shadowRoot.querySelector("#charts").children)
-      card.hass = hass;
     this.render();
   }
   id(key) {
@@ -649,47 +815,37 @@ class PhnixCard extends HTMLElement {
       )}</div>
       <div class="stack signals">${panel("Controller outputs", signals(false) + note("Commands do not confirm physical operation."))}${panel("Switch inputs", signals(true))}</div></div>`;
     }
-    this.updateCharts();
+    this.updateCharts(id);
   }
-  async updateCharts() {
+  async updateCharts(id) {
     const el = this.shadowRoot.querySelector("#charts");
-    const key = this.tab + "-" + this.id("water_in_temperature");
+    if (this.tab !== 1) {
+      this.chartKey = null;
+      el.replaceChildren();
+      return;
+    }
+    const key = id + "-" + this.meta.graph_revision;
     if (this.chartKey === key) return;
     this.chartKey = key;
-    el.replaceChildren();
-    if (this.tab !== 1 || !window.loadCardHelpers) return;
-    const helpers = await window.loadCardHelpers();
-    if (this.chartKey !== key) return;
-    for (const [title, entries] of [
-      [
-        "Water · 6 h",
-        [
-          ["water_in_temperature", "Return"],
-          ["water_out_temperature", "Supply"],
-          ["dhw_temperature", "Hot water"],
-        ],
-      ],
-      ["Compressor · 24 h", [["compressor_speed", "Frequency"]]],
-      [
-        "Power · 24 h",
-        [
-          ["electrical_input", "Electric"],
-          ["khx_heating_power", "Thermal"],
-        ],
-      ],
-      ["Operating state · 24 h", [["khx_operating_state", "Mode"]]],
-    ]) {
-      const graph = helpers.createCardElement({
-        type: "history-graph",
-        title,
-        hours_to_show: title.endsWith("6 h") ? 6 : 24,
-        entities: entries.map(([key, name]) => ({
-          entity: this.id(key),
-          name,
-        })),
+    if (el.dataset.entity !== id || !el.childElementCount) {
+      el.dataset.entity = id;
+      el.innerHTML = note("Loading history…");
+    }
+    try {
+      const data = await this._hass.callWS({
+        type: "phnix_khx/history",
+        entity_id: id,
       });
-      graph.hass = this._hass;
-      el.appendChild(graph);
+      if (this.chartKey !== key) return;
+      const draw = (hours) => {
+        this.hours = hours;
+        showHistory(el, data, hours, this._hass.config?.time_zone, draw);
+      };
+      draw(this.hours || 24);
+    } catch (error) {
+      if (this.chartKey !== key) return;
+      el.innerHTML = note("History unavailable. Retrying on the next sample.");
+      console.warn("Heat pump history", error);
     }
   }
   async clickAction(event) {

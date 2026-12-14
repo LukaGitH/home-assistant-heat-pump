@@ -9,6 +9,7 @@ import re
 import struct
 import tempfile
 from pathlib import Path
+from unittest.mock import Mock
 
 import yaml
 from homeassistant import bootstrap, runner
@@ -106,6 +107,17 @@ modbus:
             assert "phnix-khx-card" in await response.text()
         mode = hass.states.get("sensor.phnix_khx_shared_khx_operating_state")
         assert mode.state == "Heating"
+        from custom_components.phnix_khx.history import graph_history
+
+        connection = Mock()
+        connection.user.permissions.check_entity.side_effect = (
+            lambda eid, policy: not eid.endswith("compressor_speed")
+        )
+        graph_history(hass, connection, {"id": 1, "entity_id": mode.entity_id})
+        connection.send_result.assert_called_once()
+        row = connection.send_result.call_args.args[1]["rows"][-1]
+        assert row[0] == mode.attributes["graph_revision"]
+        assert row[1] == 38.1 and row[4] is None and row[7] == "Heating", row
         assert (
             mode.attributes["overrides"]["switch.power_on_off"]
             == "switch.phnix_khx_shared_power_on_off"

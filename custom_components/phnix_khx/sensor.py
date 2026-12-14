@@ -138,6 +138,7 @@ class Metric(CoordinatorEntity, SensorEntity):
             if valid_curve_raw(1234, slope) and valid_curve_raw(1235, offset):
                 curve = {"slope": slope / 10, "offset": offset // 10}
             return {
+                "graph_revision": monitor.state["samples"][-1][0],
                 "curve_candidates": curve,
                 **self.device.card_meta,
                 "model": self.device.profile.model,

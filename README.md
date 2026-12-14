@@ -60,7 +60,7 @@ entity: sensor.phnix_khx_shared_khx_operating_state
 For direct mode use `sensor.khx_operating_state`. The card uses the device's entity registry mappings. Optional `daily_entity` points to an existing daily energy meter. Without it, the card uses sampled electricity since local midnight or installation. **Est. electricity today** means the total includes estimates from heat pump voltage and current. If a meter is added partway through the day, the sampled total keeps this label until midnight. Optional `animate: true` or `false` overrides the browser's motion preference.
 
 - **Overview** shows the actual controller mode, fan RPM, temperatures, compressor frequency and operating controls. Tap a value in Operating settings to edit it in Home Assistant. The pipes indicate the circulation pump command. Animation speed is illustrative.
-- **Performance** compares electrical sources, thermal power, COP, daily energy and cost, with history graphs when Recorder is enabled.
+- **Performance** compares electrical sources, thermal power, COP, daily energy and cost, with rolling 24-hour graphs.
 - **Settings** opens the heat pump controls through the standard Home Assistant dialogs. The model, meter and energy options are under the integration's **Configure** button.
 - **Diagnostics** shows compressor cycles, defrost time, controller commands, physical contacts, active flags and up to 25 recent fault changes. Active diagnostic flags include warnings. A fault state follows the alarm output. An incomplete read is shown separately. Outputs are commands, not proof of installed equipment. Each output and contact has a binary sensor. The plate heater command is omitted if marked absent.
 
@@ -122,7 +122,7 @@ The controller reports AC voltage and current. For 180–265 V the estimate uses
 3. Under **Settings → Dashboards**, create a new empty dashboard. Open that dashboard, edit it and use the three-dot menu to open the raw configuration editor. Paste the contents of [heat-pump.yaml](dashboards/heat-pump.yaml) and save. Use a new dashboard to avoid replacing an existing one.
 4. Compare the readings with the original dashboard before changing settings. Both control paths write to the same equipment. The hub queues requests, but an automation can still overwrite a setting. The new controls read back each change. If confirmation fails, check the actual value before retrying.
 
-The dashboard uses standard cards and assumes the default shared IDs for one pump. Shared mode reads 21 live registers per refresh and up to 51 including settings and diagnostics and uses IDs such as `sensor.phnix_khx_shared_water_in_temperature`. If polling slows down, increase the interval under the integration's options. If the gateway becomes unreliable, disable the shared entry. Your original YAML stays in place. History graphs require Recorder to include these new IDs.
+The dashboard uses standard cards and assumes the default shared IDs for one pump. Shared mode reads 21 live registers per refresh and up to 51 including settings and diagnostics and uses IDs such as `sensor.phnix_khx_shared_water_in_temperature`. If polling slows down, increase the interval under the integration's options. If the gateway becomes unreliable, disable the shared entry. Your original YAML stays in place. The separate YAML dashboard uses standard history cards and requires Recorder to include these new IDs.
 
 This temporary mode uses HA's native Modbus hub. Tested with HA Core 2026.2.3 and a simulated TCP device. Newer HA versions may warn about the deprecated [get_hub API](https://github.com/home-assistant/core/blob/master/homeassistant/components/modbus/__init__.py). If the hub is unavailable, setup fails without opening a second connection.
 
@@ -152,6 +152,12 @@ In direct mode, new entities request the original YAML IDs, including `sensor.wa
 2. Disable the old heat pump polling and related template controls, then restart Home Assistant. Leave unrelated Modbus devices in place.
 3. Check **Settings → Devices & services → Entities** for IDs still held by the old configuration. An unavailable entity can still reserve its ID. Only release confirmed obsolete entries after reviewing their references.
 4. Add the integration and verify the resulting IDs before enabling automations. If an ID was taken, Home Assistant may append `_2`. Once the original ID is free, rename the new entity to match. Verify readings and history separately. Older YAML may label compressor frequency as RPM. The integration reports Hz.
+
+## Performance graphs
+
+The built-in card shows water temperatures, compressor frequency, electrical and thermal power, and operating state. Select **1 h**, **6 h** or **24 h** and tap or hover over a graph to inspect the same time across all four panels.
+
+The integration keeps the first successful poll of each minute for up to 24 hours per pump in Home Assistant local storage. Collection continues with the dashboard closed and starts when this version is installed. The graphs do not import earlier Recorder data. Missing readings leave gaps and short events between samples may be missed. Samples are saved every few minutes and on normal shutdown or integration unload. Removing the integration entry deletes its samples. Recorder settings are independent.
 
 ## Keep test data out of History
 

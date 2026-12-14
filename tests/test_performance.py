@@ -39,6 +39,23 @@ class TestMonitor(unittest.IsolatedAsyncioTestCase):
         self.opts = {"power_sensor": "w"}
         self.time = datetime(2026, 1, 1, 12, tzinfo=UTC)
 
+    def test_rolling_samples(self):
+        monitor = Monitor({}, self.opts, 10)
+        for seconds in (0, 15, 59, 60):
+            monitor.update(
+                self.data, self.time + timedelta(seconds=seconds), self.inputs.get
+            )
+        rows = monitor.state["samples"]
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0][1:7], [40, 44, None, 50, 2000, None])
+        restored = Monitor(monitor.state, self.opts, 10)
+        restored.update(self.data, self.time + timedelta(seconds=70), self.inputs.get)
+        self.assertEqual(len(restored.state["samples"]), 2)
+        restored.update(self.data, self.time + timedelta(days=1), self.inputs.get)
+        self.assertEqual(restored.state["samples"][0], rows[1])
+        restored.update(self.data, self.time + timedelta(days=3), self.inputs.get)
+        self.assertEqual(len(restored.state["samples"]), 1)
+
     def test_estimated_input_survives_meter_change_until_midnight(self):
         monitor = Monitor({}, {}, 10)
         data = self.data | {2062: 230, 2057: 40}
